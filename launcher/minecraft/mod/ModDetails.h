@@ -39,6 +39,8 @@
 #include <QStringList>
 #include <QUrl>
 
+#include "modplatform/ModIndex.h"
+
 struct ModLicense {
     QString name = {};
     QString id = {};
@@ -156,6 +158,8 @@ struct ModDetails {
      *  ("[1.20.1,1.21)" or "~1.20.1"). Empty when the metadata does not say. */
     QStringList game_versions = {};
 
+    ModPlatform::ModLoaderType loader = {};
+
     ModDetails() = default;
 
     /** Metadata should be handled manually to properly set the mod status. */
@@ -175,6 +179,7 @@ struct ModDetails {
         , provides(other.provides)
         , local_loaders(other.local_loaders)
         , game_versions(other.game_versions)
+        , loader(other.loader)
     {}
 
     ModDetails& operator=(const ModDetails& other) = default;

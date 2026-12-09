@@ -55,27 +55,36 @@ runs:
     # TODO(@getchoo): Get this working on MSYS2!
     - name: Setup ccache
       if: ${{ (runner.os != 'Windows' || inputs.msystem == '') && inputs.build-type == 'Debug' }}
-      uses: hendrikmuhs/ccache-action@v1.2.22
+      uses: hendrikmuhs/ccache-action@v1.2.23
       with:
-        variant: sccache
+        variant: ccache
+        max-size: 500M
         create-symlink: ${{ runner.os != 'Windows' }}
-        key: ${{ runner.os }}-${{ runner.arch }}-${{ inputs.artifact-name }}-sccache
+        key: ${{ runner.os }}-${{ runner.arch }}-${{ inputs.artifact-name }}-ccache
 
-    - name: Use ccache on debug builds
-      if: ${{ inputs.build-type == 'Debug' }}
+  # old python versions detect 7z files as zip, breaking aqtinstall. see https://github.com/miurahr/aqtinstall/issues/1042
+    - name: Update Python
+      if: ${{ inputs.msystem == '' }}
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.15'
+
+    - name: Install Meson
+      if: ${{ inputs.msystem == '' }}
       shell: bash
-      env:
-        # Only use ccache on MSYS2
-        CCACHE_VARIANT: ${{ (runner.os == 'Windows' && inputs.msystem != '') && 'ccache' || 'sccache' }}
-      run: |
-        echo "CMAKE_C_COMPILER_LAUNCHER=$CCACHE_VARIANT" >> "$GITHUB_ENV"
-        echo "CMAKE_CXX_COMPILER_LAUNCHER=$CCACHE_VARIANT" >> "$GITHUB_ENV"
+      run: python -m pip install --disable-pip-version-check "meson>=1.12"
 
     - name: Install Qt
-      if: ${{ inputs.msystem == '' }}
       uses: jurplel/install-qt-action@v4
       with:
-        aqtversion: "==3.1.*"
         version: ${{ inputs.qt-version }}
+        setup-python: false
+        aqtsource: git+https://github.com/miurahr/aqtinstall.git@16db45a70b5905ad596941b223469bc86a56901e
         modules: qtimageformats qtnetworkauth
         cache: ${{ inputs.build-type == 'Debug' }}
+        arch: ${{ inputs.msystem != '' && 'win64_llvm_mingw' || '' }}
+
+    - name: Set Qt6_DIR
+      shell: bash
+      run: |
+        echo "Qt6_DIR=$QT_ROOT_DIR" >> "$GITHUB_ENV"

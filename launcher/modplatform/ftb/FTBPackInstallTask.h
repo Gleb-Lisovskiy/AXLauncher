@@ -40,12 +40,14 @@
 #include "FTBPackManifest.h"
 
 #include "InstanceTask.h"
+#include "minecraft/MinecraftInstance.h"
 #include "QObjectPtr.h"
 #include "modplatform/flame/FileResolvingTask.h"
 #include "net/NetJob.h"
 #include "ui/dialogs/BlockedModsDialog.h"
 
 #include <QWidget>
+#include <memory>
 
 namespace FTB {
 
@@ -69,14 +71,13 @@ class PackInstallTask final : public InstanceTask {
 
     void onManifestDownloadFailed(QString reason);
     void onResolveModsFailed(QString reason);
-    void onCreateInstanceFailed(QString reason);
     void onModDownloadFailed(QString reason);
 
    private:
     void resolveMods();
     void createInstance();
     void downloadPack();
-    void copyBlockedMods();
+    bool copyBlockedMods();
 
    private:
     NetJob::Ptr m_net_job = nullptr;
@@ -88,8 +89,9 @@ class PackInstallTask final : public InstanceTask {
     QString m_versionName;
     Version m_version;
 
-    QMap<QString, QString> m_filesToCopy;
     QList<BlockedMod> m_blockedMods;
+
+    std::unique_ptr<MinecraftInstance> m_instance;
 
     // FIXME: nuke
     QWidget* m_parent;

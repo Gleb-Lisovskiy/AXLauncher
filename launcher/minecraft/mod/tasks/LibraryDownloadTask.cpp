@@ -50,8 +50,8 @@ void LibraryDownloadTask::executeTask()
     setStatus(tr("Downloading %1").arg(m_entry.details.name.isEmpty() ? m_url.fileName() : m_entry.details.name));
     setProgress(0, 100);
 
-    m_download = Net::Download::makeFile(m_url, m_tempPath);
-    // NetJob hands the network manager to each action it owns; this task drives a single Download on
+    m_download = Net::Request::makeFile(m_url, m_tempPath);
+    // NetJob hands the network manager to each action it owns; this task drives a single Request on
     // its own, so it has to do the same before starting it or the request goes nowhere.
     m_download->setNetwork(APPLICATION->network());
     connect(m_download.get(), &Task::succeeded, this, &LibraryDownloadTask::onSucceeded);

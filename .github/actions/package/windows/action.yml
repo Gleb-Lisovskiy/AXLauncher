@@ -29,6 +29,14 @@ runs:
   using: composite
 
   steps:
+      # NOTE: Avoid multiple matches for DLLs with the build system
+      # This will fallback to those provided by the toolchain (i.e., MSYS2, llvm-mingw)
+    - name: Cleanup Qt install (MinGW)
+      if: ${{ inputs.msystem != '' }}
+      shell: msys2 {0}
+      run: |
+        rm -f "$QT_ROOT_DIR"/bin/lib{c++,unwind}.dll
+
     - name: Package (MinGW)
       if: ${{ inputs.msystem != '' }}
       shell: msys2 {0}
@@ -36,7 +44,7 @@ runs:
         BUILD_DIR: build
         INSTALL_DIR: install
       run: |
-        cmake --install ${{ env.BUILD_DIR }} --config ${{ inputs.build-type }}
+        meson install -C "${{ env.BUILD_DIR }}" --destdir "${{ env.INSTALL_DIR }}" --no-rebuild
         mkdir -p ${{ env.INSTALL_DIR }}/jars
         cp -f ${{ env.BUILD_DIR }}/jars/*.jar ${{ env.INSTALL_DIR }}/jars/ 2>/dev/null || true
         cp -f ${{ env.BUILD_DIR }}/launcher/${{ inputs.build-type }}/jars/*.jar ${{ env.INSTALL_DIR }}/jars/ 2>/dev/null || true
@@ -50,7 +58,7 @@ runs:
         BUILD_DIR: build
         INSTALL_DIR: install
       run: |
-        cmake --install ${{ env.BUILD_DIR }} --config ${{ inputs.build-type }}
+        meson install -C "${{ env.BUILD_DIR }}" --destdir "${{ env.INSTALL_DIR }}" --no-rebuild
 
         New-Item -ItemType Directory -Force -Path ${{ env.INSTALL_DIR }}/jars | Out-Null
         if (Test-Path "${{ env.BUILD_DIR }}/jars") {
@@ -63,6 +71,40 @@ runs:
         cd ${{ github.workspace }}
 
         Get-ChildItem ${{ env.INSTALL_DIR }} -Recurse | ForEach FullName | Resolve-Path -Relative | %{ $_.TrimStart('.\') } | %{ $_.TrimStart('${{ env.INSTALL_DIR }}') } | %{ $_.TrimStart('\') } | Out-File -FilePath ${{ env.INSTALL_DIR }}/manifest.txt
+
+    - name: Deploy Qt (Windows)
+      shell: pwsh
+      env:
+        INSTALL_DIR: install
+        BUILD_TYPE: ${{ inputs.build-type }}
+      run: |
+        $windeployqt = Join-Path $env:QT_ROOT_DIR "bin\windeployqt.exe"
+        $deployArgs = @(
+          "--dir", $env:INSTALL_DIR,
+          "--no-opengl-sw",
+          "--no-quick-import",
+          "--no-system-d3d-compiler",
+          "--no-system-dxc-compiler",
+          "--no-translations",
+          "--skip-plugin-types", "generic,networkinformation"
+        )
+        if ($env:BUILD_TYPE -eq "Debug") {
+          $deployArgs += "--debug"
+        } else {
+          $deployArgs += "--release"
+        }
+        if ("${{ inputs.msystem }}" -ne "") {
+          $deployArgs += "--compiler-runtime"
+        }
+        & $windeployqt @deployArgs "$env:INSTALL_DIR\prismlauncher.exe"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Regenerate manifest (Windows)
+      shell: pwsh
+      env:
+        INSTALL_DIR: install
+      run: |
+        Get-ChildItem $env:INSTALL_DIR -Recurse | ForEach FullName | Resolve-Path -Relative | %{ $_.TrimStart('.\') } | %{ $_.TrimStart("$env:INSTALL_DIR") } | %{ $_.TrimStart('\') } | Out-File -FilePath "$env:INSTALL_DIR/manifest.txt"
 
     - name: Emit warning for unsigned builds
       if: ${{ env.CI_HAS_ACCESS_TO_AZURE == '' || inputs.azure-client-id == '' }}
@@ -80,7 +122,7 @@ runs:
 
     - name: Sign executables
       if: ${{ env.CI_HAS_ACCESS_TO_AZURE != '' && inputs.azure-client-id != '' }}
-      uses: azure/artifact-signing-action@v1
+      uses: azure/artifact-signing-action@v2
       with:
         endpoint: https://eus.codesigning.azure.net/
         trusted-signing-account-name: PrismLauncher
@@ -113,8 +155,8 @@ runs:
         INSTALL_DIR: install
         INSTALL_PORTABLE_DIR: install-portable
       run: |
-        cp -r ${{ env.INSTALL_DIR }} ${{ env.INSTALL_PORTABLE_DIR }}  # cmake install on Windows is slow, let's just copy instead
-        cmake --install ${{ env.BUILD_DIR }} --config ${{ inputs.build-type }} --prefix ${{ env.INSTALL_PORTABLE_DIR }} --component portable
+        cp -r ${{ env.INSTALL_DIR }} ${{ env.INSTALL_PORTABLE_DIR }}  # Meson install on Windows is slow, let's just copy instead
+        cp program_info/portable.txt ${{ env.INSTALL_PORTABLE_DIR }}/portable.txt
         mkdir -p ${{ env.INSTALL_PORTABLE_DIR }}/jars
         cp -f ${{ env.BUILD_DIR }}/jars/*.jar ${{ env.INSTALL_PORTABLE_DIR }}/jars/ 2>/dev/null || true
         for l in $(find ${{ env.INSTALL_PORTABLE_DIR }} -type f); do l=$(cygpath -u $l); l=${l#$(pwd)/}; l=${l#${{ env.INSTALL_PORTABLE_DIR }}/}; l=${l#./}; echo $l; done >> ${{ env.INSTALL_PORTABLE_DIR }}/manifest.txt
@@ -127,8 +169,8 @@ runs:
         INSTALL_DIR: install
         INSTALL_PORTABLE_DIR: install-portable
       run: |
-        cp -r ${{ env.INSTALL_DIR }} ${{ env.INSTALL_PORTABLE_DIR }}  # cmake install on Windows is slow, let's just copy instead
-        cmake --install ${{ env.BUILD_DIR }} --config ${{ inputs.build-type }} --prefix ${{ env.INSTALL_PORTABLE_DIR }} --component portable
+        cp -r ${{ env.INSTALL_DIR }} ${{ env.INSTALL_PORTABLE_DIR }}  # Meson install on Windows is slow, let's just copy instead
+        Copy-Item "program_info/portable.txt" -Destination "$env:INSTALL_PORTABLE_DIR/portable.txt" -Force
         New-Item -ItemType Directory -Force -Path ${{ env.INSTALL_PORTABLE_DIR }}/jars | Out-Null
         if (Test-Path "${{ env.BUILD_DIR }}/jars") {
           Copy-Item "${{ env.BUILD_DIR }}/jars/*.jar" -Destination "${{ env.INSTALL_PORTABLE_DIR }}/jars/" -Force
@@ -159,7 +201,7 @@ runs:
 
     - name: Sign installer
       if: ${{ env.CI_HAS_ACCESS_TO_AZURE != '' && inputs.azure-client-id != '' }}
-      uses: azure/artifact-signing-action@v1
+      uses: azure/artifact-signing-action@v2
       with:
         endpoint: https://eus.codesigning.azure.net/
         trusted-signing-account-name: PrismLauncher

@@ -62,7 +62,7 @@ class LibraryVersions : public QObject {
 
         ResourceAPI::Callback<QVector<ModPlatform::IndexedVersion>> callbacks{};
         QVector<ModPlatform::IndexedVersion> captured;
-        callbacks.on_succeed = [&captured](auto& list) { captured = list; };
+        callbacks.onSucceed = [&captured](auto& list) { captured = list; };
 
         api.getProjectVersions({ pack, {}, {}, ModPlatform::ResourceType::Mod }, std::move(callbacks));
 
@@ -81,7 +81,7 @@ class LibraryVersions : public QObject {
         const auto version = versionOf(api, lib);
 
         QVERIFY(!version.fileName.isEmpty());
-        QCOMPARE(version.version_type, ModPlatform::IndexedVersionType::Release);
+        QCOMPARE(version.versionType, ModPlatform::IndexedVersionType::Release);
     }
 
     void testVersionCarriesTheInstancesMinecraftVersion()
@@ -122,7 +122,7 @@ class LibraryVersions : public QObject {
         pack->addonId = stored->id;
         ResourceAPI::Callback<QVector<ModPlatform::IndexedVersion>> callbacks{};
         QVector<ModPlatform::IndexedVersion> captured;
-        callbacks.on_succeed = [&captured](auto& list) { captured = list; };
+        callbacks.onSucceed = [&captured](auto& list) { captured = list; };
         api.getProjectVersions({ pack, {}, {}, ModPlatform::ResourceType::Mod }, std::move(callbacks));
         QCoreApplication::processEvents();
 

@@ -19,8 +19,8 @@ template <typename Callback, typename Result>
 void answerAsync(Callback&& callbacks, Result result)
 {
     QTimer::singleShot(0, [callbacks = std::move(callbacks), result = std::move(result)]() mutable {
-        if (callbacks.on_succeed) {
-            callbacks.on_succeed(result);
+        if (callbacks.onSucceed) {
+            callbacks.onSucceed(result);
         }
     });
 }
@@ -92,18 +92,18 @@ ModPlatform::IndexedVersion LibraryAPI::toVersion(const LibraryIndex::Entry& ent
     // project to write into the instance's metadata.
     version.fileId = entry.origin.fileId;
     version.version = entry.details.version.isEmpty() ? QFileInfo(entry.file).fileName() : entry.details.version;
-    version.version_number = version.version;
+    version.versionNumber = version.version;
     version.fileName = QFileInfo(m_library->absoluteFilePath(entry)).fileName();
     // Not a URL: this is the path of a file that is already on disk.
     version.downloadUrl = m_library->absoluteFilePath(entry);
     version.date = entry.addedAt.toString(Qt::ISODate);
-    version.side = ModPlatform::Side::UniversalSide;
-    version.is_preferred = true;
+    version.side = ModPlatform::SideType::UniversalSide;
+    version.isPreferred = true;
 
     // Both of these are checked by the page's filter, and an unset value in either of them makes it
     // reject the version rather than offer it. A local file is a plain release of whatever the
     // instance runs, so both are filled in from the instance rather than left blank.
-    version.version_type = ModPlatform::IndexedVersionType::Release;
+    version.versionType = ModPlatform::IndexedVersionType::Release;
 
     if (!entry.details.mcversion.isEmpty()) {
         // The field is free text a human typed into the notes, so the parts need trimming before
@@ -129,9 +129,9 @@ std::pair<Task::Ptr, QByteArray*> LibraryAPI::getProjects(QStringList) const
     return { nullptr, nullptr };
 }
 
-Task::Ptr LibraryAPI::searchProjects(SearchArgs&& args, Callback<QList<ModPlatform::IndexedPack::Ptr>>&& callbacks) const
+auto LibraryAPI::searchProjectsFromLocal(const SearchArgs& args) const -> std::optional<QList<ModPlatform::IndexedPack>>
 {
-    QList<ModPlatform::IndexedPack::Ptr> packs;
+    QList<ModPlatform::IndexedPack> packs;
 
     if (m_library) {
         for (const auto& entry : m_library->entries()) {
@@ -142,17 +142,17 @@ Task::Ptr LibraryAPI::searchProjects(SearchArgs&& args, Callback<QList<ModPlatfo
                 !entry.details.mod_id.contains(*args.search, Qt::CaseInsensitive)) {
                 continue;
             }
-            packs.append(toPack(entry));
+            // The page wants values, not shared pointers; the model makes its own copies anyway.
+            packs.append(*toPack(entry));
         }
     }
 
     qInfo() << "Local files search for" << (args.search ? *args.search : QString("(no term)")) << "returned" << packs.size() << "of type"
             << static_cast<int>(m_type) << "entries";
-    answerAsync(std::move(callbacks), std::move(packs));
-    return nullptr;
+    return packs;
 }
 
-Task::Ptr LibraryAPI::getProjectVersions(VersionSearchArgs&& args, Callback<QVector<ModPlatform::IndexedVersion>>&& callbacks) const
+Task::Ptr LibraryAPI::getProjectVersions(const VersionSearchArgs& args, const Callback<QVector<ModPlatform::IndexedVersion>>& callbacks) const
 {
     QVector<ModPlatform::IndexedVersion> versions;
 
@@ -164,24 +164,7 @@ Task::Ptr LibraryAPI::getProjectVersions(VersionSearchArgs&& args, Callback<QVec
         }
     }
 
-    answerAsync(std::move(callbacks), std::move(versions));
+    answerAsync(ResourceAPI::Callback<QVector<ModPlatform::IndexedVersion>>(callbacks), std::move(versions));
     return nullptr;
 }
 
-Task::Ptr LibraryAPI::getProjectInfo(ProjectInfoArgs&& args, Callback<ModPlatform::IndexedPack::Ptr>&& callbacks, bool) const
-{
-    if (m_library && args.pack) {
-        if (const auto* entry = findEntry(args.pack->addonId.toString())) {
-            auto pack = toPack(*entry);
-            // Answered on the next event loop turn rather than inline: this is called from
-            // loadEntry, which runs inside the selection model's change notification, and swapping
-            // the pack underneath it there leaves the page's version list pointing at a pack that
-            // is no longer the one in the view.
-            answerAsync(std::move(callbacks), std::move(pack));
-            return nullptr;
-        }
-    }
-    // Falling through without calling the callback would leave the page spinning forever.
-    answerAsync(std::move(callbacks), ModPlatform::IndexedPack::Ptr());
-    return nullptr;
-}

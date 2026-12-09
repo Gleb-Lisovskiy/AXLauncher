@@ -7,7 +7,7 @@
 #include <QUrl>
 
 #include "minecraft/mod/LibraryIndex.h"
-#include "net/Download.h"
+#include "net/Request.h"
 #include "tasks/Task.h"
 
 /** Downloads a file into the library, recording where it came from.
@@ -17,7 +17,7 @@
  *  file naming the project is written by LibraryIndex::add, after the payload itself is in place.
  *
  *  Unlike the resource downloads, which sit inside a NetJob that hands the network manager to every
- *  action it owns, this task drives a single Net::Download itself and so has to give it the
+ *  action it owns, this task drives a single Net::Request itself and so has to give it the
  *  launcher's network manager before starting it. */
 class LibraryDownloadTask : public Task {
     Q_OBJECT
@@ -38,5 +38,5 @@ class LibraryDownloadTask : public Task {
     LibraryIndex::Entry m_entry;
     LibraryIndex* m_library = nullptr;
     QString m_tempPath;
-    Net::Download::Ptr m_download;
+    Net::Request::Ptr m_download;
 };

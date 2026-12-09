@@ -1,0 +1,19 @@
+// This file was generated for the Meson build. DO NOT EDIT!
+
+#include <cstdio>
+#include <cstring>
+
+@test_declarations@
+
+int main(int argc, char** argv)
+{
+    if (argc < 2) {
+        std::printf("Usage: %s <test name>\nAvailable tests:\n", argv[0]);
+@test_list@
+        return 1;
+    }
+
+@test_dispatch@
+    std::printf("Unknown test: %s\n", argv[1]);
+    return 1;
+}

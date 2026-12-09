@@ -203,7 +203,7 @@ bool anyCoversGameVersion(const QStringList& versions, const QString& gameVersio
 ModRecord ModConflicts::recordFrom(const Mod& mod)
 {
     ModRecord record;
-    record.id = mod.mod_id();
+    record.id = mod.modId();
     record.name = mod.name();
     record.fileName = mod.fileinfo().fileName();
     record.dependencies = mod.dependencies();

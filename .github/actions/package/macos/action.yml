@@ -59,9 +59,17 @@ runs:
         BUILD_DIR: build
         INSTALL_DIR: install
       run: |
-        cmake --install ${{ env.BUILD_DIR }} --config ${{ inputs.build-type }}
+        meson install -C "$BUILD_DIR" --destdir "$INSTALL_DIR" --no-rebuild
 
         cd ${{ env.INSTALL_DIR }}
+
+        # Bundle the Qt frameworks and plugins into the application.
+        MACDEPLOYQT="${QT_ROOT_DIR:-/nonexistent}/bin/macdeployqt"
+        if [ ! -x "$MACDEPLOYQT" ]; then
+          MACDEPLOYQT="$(command -v macdeployqt)"
+        fi
+        "$MACDEPLOYQT" "PrismLauncher.app" -always-overwrite
+
         chmod +x "PrismLauncher.app/Contents/MacOS/prismlauncher"
 
         if [ -n '${{ inputs.apple-codesign-id }}' ]; then

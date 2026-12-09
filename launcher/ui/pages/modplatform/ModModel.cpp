@@ -8,21 +8,34 @@
 #include "minecraft/PackProfile.h"
 #include "minecraft/mod/ModFolderModel.h"
 #include "modplatform/ModIndex.h"
+#include "modplatform/ResourceAPI.h"
+#include "modplatform/ResourceType.h"
+#include "ui/pages/modplatform/ResourceModel.h"
 
 #include <QMessageBox>
+#include <QModelIndex>
+#include <QString>
 #include <algorithm>
+#include <utility>
 
 namespace ResourceDownload {
 
-ModModel::ModModel(BaseInstance& base_inst, ResourceAPI* api, QString debugName, QString metaEntryBase)
-    : ResourceModel(api), m_base_instance(base_inst), m_debugName(debugName + " (Model)"), m_metaEntryBase(metaEntryBase)
+ModModel::ModModel(BaseInstance& baseInst,
+                   ResourceFolderModel* resourceList,
+                   const ResourceAPI* api,
+                   const QString& debugName,
+                   QString metaEntryBase)
+    : ResourceModel(resourceList, api)
+    , m_baseInstance(baseInst)
+    , m_debugName(debugName + " (Model)")
+    , m_metaEntryBase(std::move(metaEntryBase))
 {}
 
 /******** Make data requests ********/
 
 ResourceAPI::SearchArgs ModModel::createSearchArguments()
 {
-    auto profile = static_cast<MinecraftInstance const&>(m_base_instance).getPackProfile();
+    auto* profile = static_cast<const MinecraftInstance&>(m_baseInstance).getPackProfile();
 
     Q_ASSERT(profile);
     Q_ASSERT(m_filter);
@@ -32,29 +45,41 @@ ResourceAPI::SearchArgs ModModel::createSearchArguments()
     auto loaders = profile->getSupportedModLoaders();
 
     // Version filter
-    if (!m_filter->versions.empty())
+    if (!m_filter->versions.empty()) {
         versions = m_filter->versions;
-    if (m_filter->loaders)
+    }
+    if (m_filter->loaders != 0U) {
         loaders = m_filter->loaders;
-    if (!m_filter->categoryIds.empty())
+    }
+    if (!m_filter->categoryIds.empty()) {
         categories = m_filter->categoryIds;
+    }
     auto side = m_filter->side;
 
     auto sort = getCurrentSortingMethodByIndex();
 
     return {
-        ModPlatform::ResourceType::Mod, m_next_search_offset, m_search_term, sort, loaders, versions, side, categories, m_filter->openSource
+        .type = ModPlatform::ResourceType::Mod,
+        .offset = m_nextSearchOffset,
+        .search = m_searchTerm,
+        .sorting = sort,
+        .loaders = loaders,
+        .versions = versions,
+        .side = side,
+        .categoryIds = categories,
+        .openSource = m_filter->openSource,
+        .excludeDisclosureTypes = m_filter->excludeDisclosureTypes,
     };
 }
 
-ResourceAPI::VersionSearchArgs ModModel::createVersionsArguments(const QModelIndex& entry)
+ResourceAPI::VersionSearchArgs ModModel::createVersionsArguments(const QModelIndex& index)
 {
-    return createVersionsArgumentsFor(m_packs[entry.row()], /*filtered=*/true);
+    return createVersionsArgumentsFor(m_packs[index.row()], /*filtered=*/true);
 }
 
 ResourceAPI::VersionSearchArgs ModModel::createVersionsArgumentsFor(ModPlatform::IndexedPack::Ptr pack, bool filtered) const
 {
-    auto profile = static_cast<MinecraftInstance const&>(m_base_instance).getPackProfile();
+    auto* profile = static_cast<const MinecraftInstance&>(m_baseInstance).getPackProfile();
 
     Q_ASSERT(profile);
     Q_ASSERT(m_filter);
@@ -64,19 +89,19 @@ ResourceAPI::VersionSearchArgs ModModel::createVersionsArgumentsFor(ModPlatform:
     if (!filtered) {
         // Drop every instance-side constraint so the API answers with whatever the project has.
         std::optional<ModPlatform::ModLoaderTypes> noLoaders{};
-        return { std::move(pack), versions, noLoaders, ModPlatform::ResourceType::Mod };
+        return { .pack = std::move(pack), .mcVersions = versions, .loaders = noLoaders, .resourceType = ModPlatform::ResourceType::Mod };
     }
 
     auto loaders = profile->getSupportedModLoaders();
     if (!m_filter->versions.empty())
         versions = m_filter->versions;
-    if (m_filter->loaders)
+    if (m_filter->loaders != 0U)
         loaders = m_filter->loaders;
 
-    return { std::move(pack), versions, loaders, ModPlatform::ResourceType::Mod };
+    return { .pack = std::move(pack), .mcVersions = versions, .loaders = loaders, .resourceType = ModPlatform::ResourceType::Mod };
 }
 
-void ModModel::versionRequestSucceeded(QVector<ModPlatform::IndexedVersion>& doc, QVariant pack, const QModelIndex& index)
+void ModModel::versionRequestSucceeded(QVector<ModPlatform::IndexedVersion>& doc, const QVariant& pack, const QModelIndex& index)
 {
     auto currentPack = data(index, Qt::UserRole).value<ModPlatform::IndexedPack::Ptr>();
 
@@ -104,15 +129,15 @@ void ModModel::requestUnfilteredVersions(const QModelIndex& index, ModPlatform::
     auto addonId = pack->addonId;
 
     ResourceAPI::Callback<QVector<ModPlatform::IndexedVersion>> callbacks{};
-    callbacks.on_succeed = [this, index, addonId](auto& doc) {
-        if (!s_running_models.constFind(this).value()) {
+    callbacks.onSucceed = [this, index, addonId](auto& doc) {
+        if (!s_runningModels.constFind(this).value()) {
             return;
         }
         // Deliberately the base implementation: this list is the final answer, and going back
         // through ModModel would trigger the fallback again.
         ResourceModel::versionRequestSucceeded(doc, addonId, index);
     };
-    callbacks.on_fail = [](const QString& reason, int) {
+    callbacks.onFail = [](const QString& reason, int) {
         QMessageBox::critical(nullptr, tr("Error"), tr("A network error occurred. Could not load project versions: %1").arg(reason));
     };
 
@@ -121,70 +146,49 @@ void ModModel::requestUnfilteredVersions(const QModelIndex& index, ModPlatform::
     }
 }
 
-ResourceAPI::ProjectInfoArgs ModModel::createInfoArguments(const QModelIndex& entry)
+void ModModel::searchWithTerm(const QString& term, unsigned int sort, bool filterChanged)
 {
-    auto pack = m_packs[entry.row()];
-    return { pack };
-}
-
-void ModModel::searchWithTerm(const QString& term, unsigned int sort, bool filter_changed)
-{
-    if (m_search_term == term && m_search_term.isNull() == term.isNull() && m_current_sort_index == sort && !filter_changed) {
+    if (m_searchTerm == term && m_searchTerm.isNull() == term.isNull() && m_currentSortIndex == sort && !filterChanged) {
         return;
     }
 
     setSearchTerm(term);
-    m_current_sort_index = sort;
+    m_currentSortIndex = sort;
 
     refresh();
 }
 
-bool ModModel::isPackInstalled(ModPlatform::IndexedPack::Ptr pack) const
-{
-    auto allMods = static_cast<MinecraftInstance&>(m_base_instance).loaderModList()->allMods();
-    return std::any_of(allMods.cbegin(), allMods.cend(), [pack](Mod* mod) {
-        if (auto meta = mod->metadata(); meta)
-            return meta->provider == pack->provider && meta->project_id == pack->addonId;
-        return false;
-    });
-}
+namespace {
 
-QVariant ModModel::getInstalledPackVersion(ModPlatform::IndexedPack::Ptr pack) const
+bool checkSide(ModPlatform::SideType filter, ModPlatform::SideType value)
 {
-    auto allMods = static_cast<MinecraftInstance&>(m_base_instance).loaderModList()->allMods();
-    for (auto mod : allMods) {
-        if (auto meta = mod->metadata(); meta && meta->provider == pack->provider && meta->project_id == pack->addonId) {
-            return meta->version();
-        }
-    }
-    return {};
+    return (filter != ModPlatform::SideType::ClientSide && filter != ModPlatform::SideType::ServerSide) ||
+           (value != ModPlatform::SideType::ClientSide && value != ModPlatform::SideType::ServerSide) || filter == value;
 }
-
-bool checkSide(ModPlatform::Side filter, ModPlatform::Side value)
-{
-    return (filter != ModPlatform::Side::ClientSide && filter != ModPlatform::Side::ServerSide) ||
-           (value != ModPlatform::Side::ClientSide && value != ModPlatform::Side::ServerSide) || filter == value;
-}
+}  // namespace
 
 bool ModModel::checkFilters(ModPlatform::IndexedPack::Ptr pack)
 {
-    if (!m_filter)
+    if (!m_filter) {
         return true;
+    }
     return !(m_filter->hideInstalled && isPackInstalled(pack)) && checkSide(m_filter->side, pack->side);
 }
 
 bool ModModel::checkVersionFilters(const ModPlatform::IndexedVersion& v)
 {
-    if (!m_filter)
+    if (!m_filter) {
         return true;
-    auto loaders = static_cast<MinecraftInstance&>(m_base_instance).getPackProfile()->getSupportedModLoaders();
-    if (m_filter->loaders)
+    }
+    auto loaders = static_cast<MinecraftInstance&>(m_baseInstance).getPackProfile()->getSupportedModLoaders();
+    if (m_filter->loaders != 0U) {
         loaders = m_filter->loaders;
-    return (!optedOut(v) &&                                                         // is opted out(aka curseforge download link)
-            (!loaders.has_value() || !v.loaders || loaders.value() & v.loaders) &&  // loaders
-            checkSide(m_filter->side, v.side) &&                                    // side
-            (m_filter->releases.empty() ||                                          // releases
-             std::find(m_filter->releases.cbegin(), m_filter->releases.cend(), v.version_type) != m_filter->releases.cend()) &&
+    }
+    return (!optedOut(v) &&                                                                   // is opted out(aka curseforge download link)
+            (!loaders.has_value() || !v.loaders || ((loaders.value() & v.loaders) != 0U)) &&  // loaders
+            checkSide(m_filter->side, v.side) &&                                              // side
+            (m_filter->releases.empty() ||                                                    // releases
+             std::find(m_filter->releases.cbegin(), m_filter->releases.cend(), v.versionType) != m_filter->releases.cend()) &&
             m_filter->checkMcVersions(v.mcVersion));  // mcVersions
 }
 

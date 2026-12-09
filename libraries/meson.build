@@ -1,0 +1,5 @@
+subdir('libnbtplusplus')
+subdir('rainbow')
+subdir('LocalPeer')
+subdir('murmur2')
+subdir('qdcss')

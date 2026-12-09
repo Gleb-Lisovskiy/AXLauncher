@@ -6,13 +6,11 @@ ARG QT_ABI=gcc_64
 ARG QT_ARCH=
 ARG QT_HOST=linux
 ARG QT_TARGET=desktop
-ARG QT_VERSION=6.10.2
+ARG QT_VERSION=6.10.3
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update \
-  && apt-get --assume-yes upgrade \
-  && apt-get --assume-yes autopurge
+RUN apt-get update && apt-get --assume-yes upgrade
 
 # Use Adoptium for Java 17
 RUN apt-get --assume-yes --no-install-recommends install \
@@ -24,16 +22,18 @@ RUN apt-get update
 # Install base dependencies
 RUN apt-get --assume-yes --no-install-recommends install \
   # Compilers
-  clang lld llvm temurin-17-jdk \
+  clang-22 lld-22 llvm-22 temurin-17-jdk scdoc \
   # Build system
-  cmake ninja-build extra-cmake-modules pkg-config \
+  ninja-build pkg-config \
   # Dependencies
-  cmark gamemode-dev libarchive-dev libcmark-dev libgamemode0 libgl1-mesa-dev libqrencode-dev libtomlplusplus-dev scdoc zlib1g-dev \
+  libcmark-dev libarchive-dev libqrencode-dev libtomlplusplus-dev \
+  zlib1g-dev libssl-dev libxcb-cursor-dev \
+  gamemode-dev libgamemode0 libgl1-mesa-dev \
   # Tooling
-  clang-format clang-tidy git
+  clang-format clang-tidy git unzip zip
 
 # Use LLD by default for faster linking
-ENV CMAKE_LINKER_TYPE=lld
+ENV LDFLAGS=-fuse-ld=lld
 
 # Prepare and install Qt
 ## Setup UTF-8 locale (required, apparently)
@@ -46,7 +46,7 @@ ENV LC_ALL=C.UTF-8
 RUN apt-get --assume-yes --no-install-recommends install \
   libglib2.0-0t64 libxkbcommon0 python3-pip
 
-RUN pip3 install --break-system-packages aqtinstall
+RUN pip3 install --break-system-packages aqtinstall meson
 RUN aqt install-qt \
   ${QT_HOST} ${QT_TARGET} ${QT_VERSION} ${QT_ARCH} \
   --outputdir /opt/qt \
@@ -65,6 +65,9 @@ RUN rm -rf \
   "$QT_PLUGIN_PATH"/qmlls \
   "$QT_PLUGIN_PATH"/qmltooling \
   "$QT_PLUGIN_PATH"/sqldrivers
+
+# Cleanup
+RUN apt-get --assume-yes autopurge
 
 # Setup workspace
 RUN mkdir /work

@@ -26,6 +26,24 @@ namespace ResourceDownload {
 class ResourceDownloadDialog;
 class ResourceModel;
 
+struct ResourceProviderData {
+    QString displayName;
+    QIcon icon;
+    QString id;
+    QString metaEntryBase;
+    QString debugName;
+};
+
+struct ResourceDescriptor {
+    QString helpPage;
+    QString resourceString = QObject::tr("resource");
+    QString resourcesString = QObject::tr("resources");
+
+    bool supportsFiltering = false;
+    bool isIndexed = true;
+    QMap<QString, QString> urlHandlers;
+};
+
 class ResourcePage : public QWidget, public BasePage {
     Q_OBJECT
    public:
@@ -33,23 +51,23 @@ class ResourcePage : public QWidget, public BasePage {
     ~ResourcePage() override;
 
     /* Affects what the user sees */
-    auto displayName() const -> QString override = 0;
-    auto icon() const -> QIcon override = 0;
-    auto id() const -> QString override = 0;
-    auto helpPage() const -> QString override = 0;
-    bool shouldDisplay() const override = 0;
+    auto displayName() const -> QString override { return m_provider.displayName; };
+    auto icon() const -> QIcon override { return m_provider.icon; };
+    auto id() const -> QString override { return m_provider.id; };
+    auto helpPage() const -> QString override { return m_desc.helpPage; };
+    bool shouldDisplay() const override { return true; };
 
     /* Used internally */
-    virtual auto metaEntryBase() const -> QString = 0;
-    virtual auto debugName() const -> QString = 0;
+    auto metaEntryBase() const -> QString { return m_provider.metaEntryBase; };
+    auto debugName() const -> QString { return m_provider.debugName; };
 
     //: The plural version of 'resource'
-    virtual QString resourcesString() const { return tr("resources"); }
+    QString resourcesString() const { return m_desc.resourcesString; }
     //: The singular version of 'resources'
-    virtual QString resourceString() const { return tr("resource"); }
+    QString resourceString() const { return m_desc.resourceString; }
 
     /* Features this resource's page supports */
-    virtual bool supportsFiltering() const = 0;
+    bool supportsFiltering() const { return m_desc.supportsFiltering; };
 
     /** Which kind of library entry the resources of this page are. Pages whose resources have no
         library equivalent, such as data packs, report that through supportsLibrary(). */
@@ -70,8 +88,13 @@ class ResourcePage : public QWidget, public BasePage {
     auto getDialog() const -> const ResourceDownloadDialog* { return m_parentDialog; }
     auto getModel() const -> ResourceModel* { return m_model; }
 
+    bool inProjectMode() const { return m_projectMode; }
+
    protected:
-    ResourcePage(ResourceDownloadDialog* parent, BaseInstance&);
+    ResourcePage(ResourceDownloadDialog* parent,
+                 BaseInstance& baseInstance,
+                 ResourceDescriptor desc = {},
+                 ResourceProviderData provider = {});
 
     void addSortings();
 
@@ -86,7 +109,8 @@ class ResourcePage : public QWidget, public BasePage {
     virtual void addResourceToPage(ModPlatform::IndexedPack::Ptr,
                                    ModPlatform::IndexedVersion&,
                                    ResourceFolderModel*,
-                                   QString downloadReason = "standalone");
+                                   QString downloadReason = "standalone",
+                                   QString dependentOn = "");
 
     virtual void modelReset();
 
@@ -94,6 +118,8 @@ class ResourcePage : public QWidget, public BasePage {
     bool hasSelectedPacks() { return !(m_model->selectedPacks().isEmpty()); }
 
     virtual void openProject(const QVariant& projectID);
+
+    void reloadCurrentVersions();
 
     void setSuppressInitialSearch(bool suppress);
 
@@ -121,8 +147,11 @@ class ResourcePage : public QWidget, public BasePage {
     void offerManualDownload(ModPlatform::IndexedPack::Ptr pack);
 
     /** Associates regex expressions to pages in the order they're given in the map. */
-    virtual QMap<QString, QString> urlHandlers() const = 0;
-    virtual void openUrl(const QUrl&);
+    QMap<QString, QString> urlHandlers() const { return m_desc.urlHandlers; };
+    void openUrl(QUrl);
+
+    void refreshVersionComboBox();
+    void restoreSelectedVersion(const ModPlatform::IndexedPack::Ptr& currentPack);
 
    public:
     BaseInstance& m_baseInstance;
@@ -142,7 +171,12 @@ class ResourcePage : public QWidget, public BasePage {
 
     bool m_doNotJumpToMod = false;
 
+    bool m_projectMode = false;
+
     QSet<int> m_enableQueue;
+
+    ResourceDescriptor m_desc;
+    ResourceProviderData m_provider;
 
    private:
     bool m_suppressInitialSearch = false;

@@ -1,0 +1,79 @@
+option('enable_java_downloader',
+  type: 'feature',
+  value: 'auto',
+  description: 'Build the Java downloader feature (off by default on Linux/BSD)')
+
+option('gamemode',
+  type: 'feature',
+  value: 'auto',
+  description: 'Enable Feral GameMode support (Linux only)')
+
+option('use_pch',
+  type: 'boolean',
+  value: true,
+  description: 'Use precompiled headers where possible')
+
+option('warning_as_error',
+  type: 'boolean',
+  value: false,
+  description: 'Treat compiler warnings as errors')
+
+option('build_tests',
+  type: 'boolean',
+  value: true,
+  description: 'Build the test executables')
+
+option('build_updater',
+  type: 'feature',
+  value: 'auto',
+  description: 'Build the standalone Prism updater (auto enables it when a build artifact is set)')
+
+option('build_java',
+  type: 'boolean',
+  value: true,
+  description: 'Build the Java launcher and checker jars')
+
+option('build_platform',
+  type: 'string',
+  value: 'unknown',
+  description: 'A short string identifying the platform this build was built for')
+
+option('build_artifact',
+  type: 'string',
+  value: '',
+  description: 'Artifact name used by the updater')
+
+option('portable',
+  type: 'boolean',
+  value: false,
+  description: 'Install portable.txt to force portable mode (for portable builds)')
+
+option('updater_github_repo',
+  type: 'string',
+  value: 'https://github.com/PrismLauncher/PrismLauncher',
+  description: 'Base GitHub URL used by the updater')
+
+option('app_binary_name',
+  type: 'string',
+  value: 'prismlauncher',
+  description: 'Name of the launcher binary')
+
+option('msa_client_id',
+  type: 'string',
+  value: 'c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb',
+  description: 'Microsoft Identity Platform client ID')
+
+option('imgur_client_id',
+  type: 'string',
+  value: '5b97b0713fba4a3',
+  description: 'Imgur client ID')
+
+option('curseforge_api_key',
+  type: 'string',
+  value: '$2a$10$wuAJuNZuted3NORVmpgUC.m8sI.pv1tOPKZyBgLFGjxFp/br0lZCC',
+  description: 'CurseForge API key')
+
+option('meta_url',
+  type: 'string',
+  value: 'https://meta.prismlauncher.org/v1/',
+  description: 'URL used to fetch launcher metadata')

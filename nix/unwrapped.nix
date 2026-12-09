@@ -1,15 +1,14 @@
 {
   lib,
   stdenv,
-  cmake,
+  meson,
   cmark,
-  extra-cmake-modules,
-  pkg-config,
   gamemode,
   jdk17,
   kdePackages,
   libnbtplusplus,
   ninja,
+  pkg-config,
   qrencode,
   self,
   stripJavaArchivesHook,
@@ -40,16 +39,18 @@ in
 
 stdenv.mkDerivation {
   pname = "prismlauncher-unwrapped";
-  version = "10.0-unstable-${date}";
+  version = "12.0-unstable-${date}";
 
   src = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions [
-      ../CMakeLists.txt
+      ../meson.build
+      ../meson_options.txt
       ../COPYING.md
 
       ../buildconfig
-      ../cmake
+      ../i18n
+      ../jars
       ../launcher
       ../libraries
       ../program_info
@@ -58,14 +59,25 @@ stdenv.mkDerivation {
   };
 
   postUnpack = ''
+    # libnbtplusplus comes from a flake input, but its Meson build definition
+    # lives in our tree. Keep those files and overlay them onto the input.
+    mv source/libraries/libnbtplusplus/meson.build source/libnbtplusplus.meson.build
+    mv source/libraries/libnbtplusplus/nbt_export.h.in source/libnbtplusplus.nbt_export.h.in
     rm -rf source/libraries/libnbtplusplus
-    ln -s ${libnbtplusplus} source/libraries/libnbtplusplus
+    cp -r ${libnbtplusplus} source/libraries/libnbtplusplus
+    cp source/libnbtplusplus.meson.build source/libraries/libnbtplusplus/meson.build
+    cp source/libnbtplusplus.nbt_export.h.in source/libraries/libnbtplusplus/nbt_export.h.in
+  '';
+
+  # Ensure that instance shortcuts point to our final wrapper, rather than this unwrapped version
+  postPatch = ''
+    substituteInPlace launcher/minecraft/ShortcutUtils.cpp \
+      --replace-fail 'QApplication::applicationFilePath()' 'QProcessEnvironment::systemEnvironment().value("NIX_LAUNCHER_WRAPPER", "${placeholder "out"}/bin/prismlauncher")'
   '';
 
   nativeBuildInputs = [
-    cmake
+    meson
     ninja
-    kdePackages.extra-cmake-modules
     pkg-config
     jdk17
     stripJavaArchivesHook
@@ -82,19 +94,12 @@ stdenv.mkDerivation {
   ]
   ++ lib.optional stdenv.hostPlatform.isLinux gamemode;
 
-  cmakeFlags = [
+  mesonFlags = [
     # downstream branding
-    (lib.cmakeFeature "Launcher_BUILD_PLATFORM" "nixpkgs")
+    "-Dbuild_platform=nixpkgs"
   ]
   ++ lib.optionals (msaClientID != null) [
-    (lib.cmakeFeature "Launcher_MSA_CLIENT_ID" (toString msaClientID))
-  ]
-  ++ lib.optionals stdenv.hostPlatform.isDarwin [
-    # we wrap our binary manually
-    (lib.cmakeFeature "INSTALL_BUNDLE" "nodeps")
-    # disable built-in updater
-    (lib.cmakeFeature "MACOSX_SPARKLE_UPDATE_FEED_URL" "''")
-    (lib.cmakeFeature "CMAKE_INSTALL_PREFIX" "${placeholder "out"}/Applications/")
+    "-Dmsa_client_id=${toString msaClientID}"
   ];
 
   doCheck = true;
@@ -115,6 +120,6 @@ stdenv.mkDerivation {
       getchoo
     ];
     mainProgram = "prismlauncher";
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    platforms = lib.platforms.linux;
   };
 }

@@ -4,8 +4,11 @@
 
 #pragma once
 
-#include "InstanceCreationTask.h"
+#include <memory>
+
+#include "InstanceTask.h"
 #include "InstanceTemplate.h"
+#include "minecraft/MinecraftInstance.h"
 
 /** Creates a new instance from a saved template.
  *
@@ -13,15 +16,18 @@
  *  recorded settings are written to the fresh instance.cfg, and the content files the template
  *  carries are copied out of the template's own folder and into the matching folders of the new
  *  instance. */
-class TemplateCreationTask final : public InstanceCreationTask {
+class TemplateCreationTask final : public InstanceTask {
     Q_OBJECT
    public:
     explicit TemplateCreationTask(InstanceTemplate tpl);
 
-    std::unique_ptr<MinecraftInstance> createInstance() override;
+    void executeTask() override;
 
    private:
+    std::unique_ptr<MinecraftInstance> createInstance();
     void copyTemplateFiles(MinecraftInstance& instance);
 
     InstanceTemplate m_template;
+    std::unique_ptr<MinecraftInstance> m_instance;
+    QString m_error;
 };

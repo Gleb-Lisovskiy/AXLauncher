@@ -26,14 +26,16 @@ on:
 
       # Directories
       - "buildconfig/**"
-      - "cmake/**"
+      - "i18n/**"
+      - "jars/**"
       - "launcher/**"
       - "libraries/**"
       - "program_info/**"
       - "tests/**"
 
       # Files
-      - "CMakeLists.txt"
+      - "meson.build"
+      - "meson_options.txt"
 
       # Workflows
       - ".github/workflows/nix.yml"
@@ -53,14 +55,16 @@ on:
 
       # Directories
       - "buildconfig/**"
-      - "cmake/**"
+      - "i18n/**"
+      - "jars/**"
       - "launcher/**"
       - "libraries/**"
       - "program_info/**"
       - "tests/**"
 
       # Files
-      - "CMakeLists.txt"
+      - "meson.build"
+      - "meson_options.txt"
 
       # Workflows
       - ".github/workflows/nix.yml"
@@ -95,7 +99,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
@@ -103,7 +107,7 @@ jobs:
         # For PRs
       - name: Setup Nix Magic Cache
         if: ${{ github.event_name == 'pull_request' }}
-        uses: DeterminateSystems/magic-nix-cache-action@v13
+        uses: DeterminateSystems/magic-nix-cache-action@v15
         with:
           diagnostic-endpoint: ""
           use-flakehub: false

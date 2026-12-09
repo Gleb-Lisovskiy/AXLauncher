@@ -28,24 +28,24 @@ class LibraryAPI : public ResourceAPI {
     auto getSortingMethods() const -> QList<SortingMethod> override;
     std::pair<Task::Ptr, QByteArray*> getProjects(QStringList addonIds) const override;
 
-    Task::Ptr searchProjects(SearchArgs&& args, Callback<QList<ModPlatform::IndexedPack::Ptr>>&& callbacks) const override;
-    Task::Ptr getProjectVersions(VersionSearchArgs&& args, Callback<QVector<ModPlatform::IndexedVersion>>&& callbacks) const override;
+    /** The local library answers searches and version lists from memory; these two RPC entry
+     *  points are never used by the pages that drive it. */
+    auto searchProjects(const SearchArgs&) const -> Net::RPC::Spec<QList<ModPlatform::IndexedPack>> override { return {}; }
+    auto getProject(const QString&) const -> Net::RPC::Spec<ModPlatform::IndexedPack> override { return {}; }
 
-    /** No network, so there is nothing to fetch. */
-    std::pair<Task::Ptr, QByteArray*> getProject(QString, bool) const override { return { nullptr, nullptr }; }
+    auto searchProjectsFromLocal(const SearchArgs& args) const -> std::optional<QList<ModPlatform::IndexedPack>> override;
+    Task::Ptr getProjectVersions(const VersionSearchArgs& args, const Callback<QVector<ModPlatform::IndexedVersion>>& callbacks) const override;
+    Task::Ptr getDependencyVersion(const DependencySearchArgs&, const Callback<ModPlatform::IndexedVersion>&) const override { return nullptr; }
 
-    Task::Ptr getProjectInfo(ProjectInfoArgs&& args, Callback<ModPlatform::IndexedPack::Ptr>&& callbacks, bool) const override;
-    Task::Ptr getDependencyVersion(DependencySearchArgs&&, Callback<ModPlatform::IndexedVersion>&&) const override { return nullptr; }
-
-    auto getSearchURL(const SearchArgs&) const -> std::optional<QString> override { return std::nullopt; }
-    auto getInfoURL(const QString&) const -> std::optional<QString> override { return std::nullopt; }
     auto getVersionsURL(const VersionSearchArgs&) const -> std::optional<QString> override { return std::nullopt; }
     auto getDependencyURL(const DependencySearchArgs&) const -> std::optional<QString> override { return std::nullopt; }
 
-    void loadIndexedPack(ModPlatform::IndexedPack&, QJsonObject&) const override {}
-    ModPlatform::IndexedVersion loadIndexedPackVersion(QJsonObject&, ModPlatform::ResourceType) const override { return {}; }
-    QJsonArray documentToArray(QJsonDocument&) const override { return {}; }
-    void loadExtraPackInfo(ModPlatform::IndexedPack&, QJsonObject&) const override {}
+    auto loadIndexedPackVersion(QJsonObject&, ModPlatform::ResourceType) const -> Result<ModPlatform::IndexedVersion> override
+    {
+        return std::unexpected{ QStringLiteral("The local files library has no JSON payloads to parse") };
+    }
+    auto getModCategories() const -> std::pair<Task::Ptr, QByteArray*> override { return { nullptr, nullptr }; }
+    auto loadModCategories(const QByteArray&) const -> QList<ModPlatform::Category> override { return {}; }
 
     /** Builds the IndexedPack for a library entry. */
     [[nodiscard]] ModPlatform::IndexedPack::Ptr toPack(const LibraryIndex::Entry& entry) const;

@@ -18,7 +18,18 @@
 #include "settings/INISettingsObject.h"
 #include "settings/SettingsObject.h"
 
-TemplateCreationTask::TemplateCreationTask(InstanceTemplate tpl) : InstanceCreationTask(), m_template(std::move(tpl)) {}
+TemplateCreationTask::TemplateCreationTask(InstanceTemplate tpl) : InstanceTask(), m_template(std::move(tpl)) {}
+
+void TemplateCreationTask::executeTask()
+{
+    m_instance = createInstance();
+    if (!m_instance) {
+        emitFailed(m_error);
+        return;
+    }
+
+    downloadFiles(m_instance.get());
+}
 
 std::unique_ptr<MinecraftInstance> TemplateCreationTask::createInstance()
 {
@@ -27,7 +38,7 @@ std::unique_ptr<MinecraftInstance> TemplateCreationTask::createInstance()
     // A template with no components would build an empty instance whose only failure would show up
     // much later, as a download error. Refuse it here so the user gets told what is wrong.
     if (m_template.minecraftVersion().isEmpty()) {
-        setError(tr("The template does not remember a Minecraft version. Save it again from an instance."));
+        m_error = tr("The template does not remember a Minecraft version. Save it again from an instance.");
         return nullptr;
     }
 
@@ -49,6 +60,7 @@ std::unique_ptr<MinecraftInstance> TemplateCreationTask::createInstance()
 
     InstanceTemplate::applySettings(instance->settings(), m_template.settings);
 
+    components->saveNow();
     copyTemplateFiles(*instance);
 
     return instance;

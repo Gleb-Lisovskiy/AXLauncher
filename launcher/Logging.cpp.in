@@ -1,0 +1,5 @@
+// This file was generated for the Meson build. DO NOT EDIT!
+
+#include "Logging.h"
+
+Q_LOGGING_CATEGORY(authCredentials, "launcher.auth.credentials", QtWarningMsg)

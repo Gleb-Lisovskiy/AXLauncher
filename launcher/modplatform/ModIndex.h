@@ -23,15 +23,19 @@
 #include <QMetaType>
 #include <QString>
 #include <QVariant>
-#include <compare>
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <utility>
+#include "EnumWrapper.h"
+#include "modplatform/ResourceType.h"
 
 class QIODevice;
 
 namespace ModPlatform {
 
 enum class ModLoaderType : std::uint16_t {
+    None = 0U,
     NeoForge = 1U << 0U,
     Forge = 1U << 1U,
     Cauldron = 1U << 2U,
@@ -55,33 +59,106 @@ QList<ModLoaderType> modLoaderTypesToList(ModLoaderTypes flags);
 
 enum class ResourceProvider : std::uint8_t { MODRINTH, FLAME };
 
-// <windows.h> (via minwindef.h) defines OPTIONAL as an empty macro, which the preprocessor would
-// expand away here and leave the enum with a stray comma. This header is now reached from others
-// that already pull in Windows headers, so neutralise the macro around the enumerator and put it
-// back for whatever comes after.
 #ifdef OPTIONAL
 #    define PRISM_MODINDEX_OPTIONAL_WAS_DEFINED
 #    undef OPTIONAL
 #endif
 
-enum class DependencyType : std::uint8_t { REQUIRED, OPTIONAL, INCOMPATIBLE, EMBEDDED, TOOL, INCLUDE, UNKNOWN };
+enum class DependencyTypeValue : std::uint8_t { REQUIRED, OPTIONAL, INCOMPATIBLE, EMBEDDED, TOOL, INCLUDE, UNKNOWN };
+struct DependencyType : EnumWrapper<DependencyType, DependencyTypeValue> {
+    static constexpr auto invalid() { return UNKNOWN; };
+
+    static constexpr auto mapping()
+    {
+        return std::array{
+            std::pair{ REQUIRED, "REQUIRED" }, std::pair{ OPTIONAL, "OPTIONAL" }, std::pair{ INCOMPATIBLE, "INCOMPATIBLE" },
+            std::pair{ EMBEDDED, "EMBEDDED" }, std::pair{ TOOL, "TOOL" },         std::pair{ INCLUDE, "INCLUDE" },
+            std::pair{ UNKNOWN, "UNKNOWN" },
+        };
+    };
+    static DependencyType fromString(const QString& str)
+    {
+        return EnumWrapper<DependencyType, DependencyTypeValue>::fromString(str.toUpper());
+    }
+
+    using enum DependencyTypeValue;
+    using Base = EnumWrapper<DependencyType, DependencyTypeValue>;
+    using Base::Base; /* inherit ctor */
+};
+
 
 #ifdef PRISM_MODINDEX_OPTIONAL_WAS_DEFINED
 #    undef PRISM_MODINDEX_OPTIONAL_WAS_DEFINED
 #    define OPTIONAL
 #endif
 
-enum class Side : std::uint8_t { NoSide = 0, ClientSide = 1U << 0U, ServerSide = 1U << 1U, UniversalSide = ClientSide | ServerSide };
+enum class SideTypeValue : std::uint8_t {
+    NoSide = 0,
+    ClientSide = 1U << 0U,
+    ServerSide = 1U << 1U,
+    UniversalSide = ClientSide | ServerSide
+};
 
-namespace SideUtils {
-QString toString(Side side);
-Side fromString(QString side);
-}  // namespace SideUtils
+struct SideType : EnumWrapper<SideType, SideTypeValue> {
+    static constexpr auto invalid() { return NoSide; };
 
-namespace DependencyTypeUtils {
-QString toString(DependencyType type);
-DependencyType fromString(const QString& str);
-}  // namespace DependencyTypeUtils
+    static constexpr auto mapping()
+    {
+        return std::array{ std::pair{ ClientSide, "client" }, std::pair{ ServerSide, "server" }, std::pair{ UniversalSide, "both" },
+                           std::pair{ NoSide, "" } };
+    };
+
+    using enum SideTypeValue;
+    using Base = EnumWrapper<SideType, SideTypeValue>;
+    using Base::Base; /* inherit ctor */
+};
+
+enum class DisclosureTypeValue : std::uint8_t {
+    Unknown,
+    AIContent,
+    AIContentCode,
+    AIContentAssets,
+    AIContentText,
+    AIContentFunctionality,
+    Advertisements,
+    EpilepsyTriggers,
+    SystemInteractions,
+    Telemetry,
+    TelemetryOptIn,
+    TelemetryOptOut,
+    TelemetryAlwaysActive,
+    DerivativeWork,
+    PaidFeatures,
+    Archived,
+};
+struct DisclosureType : EnumWrapper<DisclosureType, DisclosureTypeValue> {
+    static constexpr auto invalid() { return Unknown; };
+
+    static constexpr auto mapping()
+    {
+        return std::array{
+            std::pair{ AIContent, "ai_content" },
+            std::pair{ AIContentCode, "ai_content_code" },
+            std::pair{ AIContentAssets, "ai_content_assets" },
+            std::pair{ AIContentText, "ai_content_text" },
+            std::pair{ AIContentFunctionality, "ai_content_functionality" },
+            std::pair{ Advertisements, "advertisements" },
+            std::pair{ EpilepsyTriggers, "epilepsy_triggers" },
+            std::pair{ SystemInteractions, "system_interactions" },
+            std::pair{ Telemetry, "telemetry" },
+            std::pair{ TelemetryOptIn, "telemetry_opt_in" },
+            std::pair{ TelemetryOptOut, "telemetry_opt_out" },
+            std::pair{ TelemetryAlwaysActive, "telemetry_always_active" },
+            std::pair{ DerivativeWork, "derivative_work" },
+            std::pair{ PaidFeatures, "paid_features" },
+            std::pair{ Archived, "archived" },
+        };
+    };
+
+    using enum DisclosureTypeValue;
+    using Base = EnumWrapper<DisclosureType, DisclosureTypeValue>;
+    using Base::Base; /* inherit ctor */
+};
 
 namespace ProviderCapabilities {
 const char* name(ResourceProvider);
@@ -100,20 +177,69 @@ struct DonationData {
     QString url;
 };
 
-struct IndexedVersionType {
-    enum class Enum : std::uint8_t { Unknown = 0, Release = 1, Beta = 2, Alpha = 3 };
-    using enum Enum;
-    constexpr IndexedVersionType(Enum e = Unknown) : m_type(e) {}  // NOLINT(hicpp-explicit-conversions)
-    static IndexedVersionType fromString(const QString& type);
-    bool isValid() const { return m_type != Unknown; }
-    std::strong_ordering operator<=>(const IndexedVersionType& other) const = default;
-    std::strong_ordering operator<=>(const IndexedVersionType::Enum& other) const { return m_type <=> other; }
-    QString toString() const;
-    explicit operator int() const { return static_cast<int>(m_type); }
-    explicit operator IndexedVersionType::Enum() { return m_type; }
+enum class IndexedVersionTypeValue : std::uint8_t { Unknown = 0, Release = 1, Beta = 2, Alpha = 3 };
+struct IndexedVersionType : EnumWrapper<IndexedVersionType, IndexedVersionTypeValue> {
+    static constexpr auto invalid() { return Unknown; };
 
-   private:
-    Enum m_type;
+    static constexpr auto mapping()
+    {
+        return std::array{ std::pair{ Unknown, "Unknown" }, std::pair{ Release, "Release" }, std::pair{ Beta, "Beta" },
+                           std::pair{ Alpha, "Alpha" } };
+    };
+
+    static IndexedVersionType fromString(const QString& str)
+    {
+        for (auto&& [e, name] : mapping()) {
+            if (str.compare(name, Qt::CaseInsensitive) == 0) {
+                return IndexedVersionType(e);
+            }
+        }
+        return IndexedVersionType(invalid());
+    }
+
+    [[nodiscard]] auto toModrinth() const -> QString
+    {
+        switch (value()) {
+            case Release:
+                return "release";
+            case Beta:
+                return "beta";
+            case Alpha:
+                return "alpha";
+            default:
+                return {};
+        }
+    }
+
+    static auto fromStringList(const QStringList& list) -> std::vector<IndexedVersionType>
+    {
+        std::vector<IndexedVersionType> out;
+        out.reserve(list.size());
+        for (const auto& str : list) {
+            auto type = fromString(str);
+            if (type.isValid()) {
+                out.push_back(type);
+            }
+        }
+        return out;
+    }
+
+    static auto toModrinthList(const std::vector<IndexedVersionType>& types) -> QStringList
+    {
+        QStringList out;
+        out.reserve(types.size());
+        for (const auto& type : types) {
+            const auto s = type.toModrinth();
+            if (!s.isEmpty()) {
+                out.append(s);
+            }
+        }
+        return out;
+    }
+
+    using enum IndexedVersionTypeValue;
+    using Base = EnumWrapper<IndexedVersionType, IndexedVersionTypeValue>;
+    using Base::Base; /* inherit ctor */
 };
 
 struct Dependency {
@@ -126,27 +252,27 @@ struct IndexedVersion {
     QVariant addonId;
     QVariant fileId;
     QString version;
-    QString version_number;
-    IndexedVersionType version_type;
+    QString versionNumber;
+    IndexedVersionType versionType;
     QStringList mcVersion;
     QString downloadUrl;
     QString date;
     QString fileName;
     ModLoaderTypes loaders;
-    QString hash_type;
+    QString hashType;
     QString hash;
-    bool is_preferred = true;
+    bool isPreferred = true;
     QString changelog;
     QList<Dependency> dependencies;
-    Side side = Side::NoSide;  // this is for flame API
+    SideType side = SideType::NoSide;  // this is for flame API
 
     // For internal use, not provided by APIs
-    bool is_currently_selected = false;
+    bool isCurrentlySelected = false;
 
     QString getVersionDisplayString() const
     {
-        auto release_type = version_type.isValid() ? QString(" [%1]").arg(version_type.toString()) : "";
-        auto versionStr = !version.contains(version_number) ? version_number : "";
+        auto releaseType = versionType.isValid() ? QString(" [%1]").arg(versionType.toString()) : "";
+        auto versionStr = !version.contains(versionNumber) ? versionNumber : "";
         QString gameVersion = "";
         for (const auto& v : mcVersion) {
             if (version.contains(v)) {
@@ -157,7 +283,7 @@ struct IndexedVersion {
                 gameVersion = QObject::tr(" for %1").arg(v);
             }
         }
-        return QString("%1%2 — %3%4").arg(version, gameVersion, versionStr, release_type);
+        return QString("%1%2 — %3%4").arg(version, gameVersion, versionStr, releaseType);
     }
 };
 
@@ -186,19 +312,19 @@ struct IndexedPack {
     QString logoName;
     QString logoUrl;
     QString websiteUrl;
-    Side side = Side::NoSide;
+    SideType side = SideType::NoSide;
 
     bool versionsLoaded = false;
-    QList<IndexedVersion> versions;
-
-    // Set once the version list has been (re)fetched without the instance's version and loader
-    // filters. Some projects have no file matching the instance at all, and without this the
-    // fallback would be requested again on every selection change.
+    // Set when the version list had to be requested without the instance's filters. The page uses
+    // it to show the files that exist instead of an empty list.
     bool unfilteredVersionsLoaded = false;
+    QList<IndexedVersion> versions;
 
     // Don't load by default, since some modplatform don't have that info
     bool extraDataLoaded = true;
     ExtraPackData extraData;
+
+    ResourceType resourceType = ResourceType::Unknown;
 
     // For internal use, not provided by APIs
     bool isVersionSelected(int index) const
@@ -207,7 +333,7 @@ struct IndexedPack {
             return false;
         }
 
-        return versions.at(index).is_currently_selected;
+        return versions.at(index).isCurrentlySelected;
     }
     bool isAnyVersionSelected() const
     {
@@ -215,7 +341,7 @@ struct IndexedPack {
             return false;
         }
 
-        return std::any_of(versions.constBegin(), versions.constEnd(), [](const auto& v) { return v.is_currently_selected; });
+        return std::any_of(versions.constBegin(), versions.constEnd(), [](const auto& v) { return v.isCurrentlySelected; });
     }
 };
 

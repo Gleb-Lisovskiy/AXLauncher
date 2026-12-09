@@ -97,9 +97,9 @@
             We just set some things up for you. To get building, you can run:
 
             ```
-            $ cd "$cmakeBuildDir"
-            $ ninjaBuildPhase
-            $ ninjaInstallPhase
+            $ meson setup build
+            $ meson compile -C build
+            $ meson install -C build
             ```
 
             Feel free to ask any questions in our Discord server or Matrix space:
@@ -161,9 +161,8 @@
               })
             ];
 
-            cmakeBuildType = "Debug";
-            cmakeFlags = [ "-GNinja" ] ++ packages'.prismlauncher-unwrapped.cmakeFlags;
-            dontFixCmake = true;
+            mesonBuildType = "debug";
+            mesonFlags = [ "-Dbuild_platform=nixpkgs" ];
 
             shellHook = ''
               echo "Sourcing ${qt-wrapper-env}"
@@ -171,10 +170,9 @@
 
               git submodule update --init --force
 
-              if [ ! -f compile_commands.json ]; then
-                cmakeConfigurePhase
-                cd ..
-                ln -s "$cmakeBuildDir"/compile_commands.json compile_commands.json
+              if [ ! -f build/compile_commands.json ]; then
+                meson setup build
+                ln -sf build/compile_commands.json compile_commands.json
               fi
 
               echo ${lib.escapeShellArg welcomeMessage}
@@ -239,7 +237,7 @@
           };
 
           prismlauncher-unwrapped-debug = packages'.prismlauncher-unwrapped.overrideAttrs {
-            cmakeBuildType = "Debug";
+            mesonBuildType = "debug";
             dontStrip = true;
           };
         }

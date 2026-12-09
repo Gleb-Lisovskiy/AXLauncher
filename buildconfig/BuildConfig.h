@@ -119,7 +119,7 @@ class Config {
 
     /**
      * This is used to fetch the news RSS feed.
-     * It defaults in CMakeLists.txt to "https://multimc.org/rss.xml"
+     * It defaults in meson.build to "https://multimc.org/rss.xml"
      */
     QString NEWS_RSS_URL;
 
@@ -165,6 +165,7 @@ class Config {
 
     QString GLFW_LIBRARY_NAME;
     QString OPENAL_LIBRARY_NAME;
+    QString SDL_LIBRARY_NAME;
 
     QString BUG_TRACKER_URL;
     QString TRANSLATIONS_URL;
