@@ -157,6 +157,14 @@ void ModPage::openProject(const QVariant& projectID)
 void ModPage::prepareProviderCategories()
 {
     auto [task, response] = m_api->getModCategories();
+    // Providers that answer from memory instead of the network, such as the local files library,
+    // have no category request to run. Their categories are empty rather than fetched, and
+    // starting a null task would crash the page as soon as it is constructed.
+    if (!task || !response) {
+        m_filterWidget->setCategories({});
+        return;
+    }
+
     m_categoriesTask = task;
     connect(m_categoriesTask.get(), &Task::succeeded, this, [this, response]() {
         auto categories = m_api->loadModCategories(*response);

@@ -174,6 +174,17 @@ void ResourceModel::search()
         return;
     }
 
+    auto args{ createSearchArguments() };
+
+    // Providers whose data is already on disk answer directly instead of going through the
+    // network-backed RPC path. This has to happen before the "#id" shortcut below: that shortcut
+    // builds a request from the provider's project spec, and a provider with no network endpoint
+    // has none to build from.
+    if (auto local = m_api->searchProjectsFromLocal(args); local) {
+        searchRequestSucceeded(*local);
+        return;
+    }
+
     if (m_searchState != SearchState::ResetRequested && m_searchTerm.startsWith("#")) {
         auto projectId = m_searchTerm.mid(1);
         if (!projectId.isEmpty()) {
@@ -213,14 +224,6 @@ void ResourceModel::search()
             runSearchJob(job);
             return;
         }
-    }
-    auto args{ createSearchArguments() };
-
-    // Providers whose data is already on disk answer directly instead of going through the
-    // network-backed RPC path.
-    if (auto local = m_api->searchProjectsFromLocal(args); local) {
-        searchRequestSucceeded(*local);
-        return;
     }
 
     auto [job, response] = m_api->searchProjectsTask(args);

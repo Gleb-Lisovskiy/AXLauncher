@@ -51,6 +51,7 @@ class ForkTranslationsCatalog : public QObject {
             { "ModConflictsDialog", "Check Again" },
             { "ModConflictsDialog", "\"%1\" needs the mod \"%2\", which is not installed." },
             { "ExternalResourcesPage", "Check for &Conflicts" },
+            { "TemplatePage", "Templates" },
         };
 
         for (const auto& [context, source] : cases) {

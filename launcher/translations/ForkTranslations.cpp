@@ -9,6 +9,7 @@
 #include <QFileInfo>
 
 #include "Application.h"
+#include "BuildConfig.h"
 #include "FileSystem.h"
 #include "POTranslator.h"
 
@@ -17,8 +18,13 @@ ForkTranslations::~ForkTranslations() = default;
 
 QStringList ForkTranslations::searchPaths() const
 {
-    return { FS::PathCombine(QCoreApplication::applicationDirPath(), "translations"),
-             FS::PathCombine(QCoreApplication::applicationDirPath(), "share", "translations"),
+    const QString appDir = QCoreApplication::applicationDirPath();
+    return { FS::PathCombine(appDir, "translations"),
+             FS::PathCombine(appDir, "share", "translations"),
+             // System-wide installs put the catalog next to the jars and other
+             // runtime data (e.g. /usr/share/PrismLauncher/translations), not
+             // next to the binary.
+             FS::PathCombine(APPLICATION->root(), "share", BuildConfig.LAUNCHER_NAME, "translations"),
              FS::PathCombine(APPLICATION->dataRoot(), "translations") };
 }
 
