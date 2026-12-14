@@ -113,6 +113,7 @@ ExternalResourcesPage::ExternalResourcesPage(MinecraftInstance* instance, Resour
     connect(selectionModel, &QItemSelectionModel::selectionChanged, this, updateExtra);
     connect(model, &ResourceFolderModel::updateFinished, this, updateExtra);
     connect(model, &ResourceFolderModel::parseFinished, this, updateExtra);
+    connect(m_model, &ResourceFolderModel::dataChanged, this, updateExtra);
 
     connect(selectionModel, &QItemSelectionModel::selectionChanged, this, [this] { updateActions(); });
     connect(m_model, &ResourceFolderModel::rowsInserted, this, [this] { updateActions(); });
@@ -383,19 +384,20 @@ QString ExternalResourcesPage::extraHeaderInfoString()
     auto all = m_model->allResources();
     auto enabledCount = std::ranges::count_if(all, [](Resource* res) { return res->enabled(); });
     auto installedCount = m_model->size();
+    auto disabledCount = installedCount - enabledCount;
 
     if (m_ui && m_ui->treeView && m_ui->treeView->selectionModel()) {
         auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection()).indexes();
         if (auto count = std::count_if(selection.cbegin(), selection.cend(), [](auto v) { return v.column() == 0; }); count != 0) {
-            return tr(" (%1 installed, %2 enabled, %3 selected)").arg(installedCount).arg(enabledCount).arg(count);
+            return tr(" (%1 installed, %2 enabled, %3 disabled, %4 selected)")
+                .arg(installedCount)
+                .arg(enabledCount)
+                .arg(disabledCount)
+                .arg(count);
         }
     }
 
-    if (enabledCount != 0) {
-        return tr(" (%1 installed, %2 enabled)").arg(installedCount).arg(enabledCount);
-    }
-
-    return tr(" (%1 installed)").arg(installedCount);
+    return tr(" (%1 installed, %2 enabled, %3 disabled)").arg(installedCount).arg(enabledCount).arg(disabledCount);
 }
 
 void ExternalResourcesPage::lockUpdates()

@@ -63,6 +63,9 @@ class Mod : public Resource {
     auto issueTracker() const -> QString;
     auto side() const -> QString;
     auto loaders() const -> QString;
+    /** The loaders this mod can run on, as the lowercase identifiers used by the platform APIs.
+     *  Combines what the jar itself declares with the metadata fetched from a mod platform. */
+    auto loaderNames() const -> QStringList;
     auto mcVersions() const -> QStringList;
     auto mcVersionsString() const -> QString;
     auto releaseType() const -> QString;
@@ -76,6 +79,11 @@ class Mod : public Resource {
 
     /** Get the intneral path to the mod's icon file*/
     QString iconPath() const { return m_localDetails.icon_file; }
+    /** Whether the archive really contains the icon its metadata names. Jars often name a logoFile
+     *  they never shipped, so a non-empty iconPath() alone does not mean there is an icon. */
+    bool hasEmbeddedIcon() const;
+    /** Where the logo of the platform the mod came from is kept when the jar itself has no icon. */
+    QString platformIconPath() const;
     /** Gets the icon of the mod, converted to a QPixmap for drawing, and scaled to size. */
     QPixmap icon(QSize size, Qt::AspectRatioMode mode = Qt::AspectRatioMode::IgnoreAspectRatio) const;
     /** Thread-safe. */

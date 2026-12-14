@@ -35,6 +35,7 @@
 
 #pragma once
 
+#include <QHash>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -142,11 +143,25 @@ struct ModDetails {
 
     QStringList dependencies = {};
 
+    /** The version range the metadata gives for each id in dependencies, keyed by lowercase id.
+     *  An id with no range is absent rather than mapped to an empty string. */
+    QHash<QString, QString> dependencyRanges = {};
+
     /** Mod IDs this mod says it cannot be loaded together with. */
     QStringList breaks = {};
 
+    /** The version range the metadata gives for each id in breaks, keyed by lowercase id. The
+     *  incompatibility only applies to versions inside the range. */
+    QHash<QString, QString> breakRanges = {};
+
     /** Mod IDs this mod says it stands in for, so a dependency on them is met by this jar. */
     QStringList provides = {};
+
+    /** The version each provided id carries, keyed by lowercase id. A jar that bundles another mod
+     *  (jar-in-jar) knows the bundled mod's own version, which is not the same as the outer jar's;
+     *  a version range written for the bundled mod has to be checked against that one. Ids whose
+     *  version is not known are absent rather than mapped to an empty string. */
+    QHash<QString, QString> providedVersions = {};
 
     /** The loaders this mod is built for, as ModPlatform names them and in lowercase. A jar can
      *  carry metadata for more than one at once, so this is a list. Empty when the metadata does
@@ -175,8 +190,11 @@ struct ModDetails {
         , licenses(other.licenses)
         , icon_file(other.icon_file)
         , dependencies(other.dependencies)
+        , dependencyRanges(other.dependencyRanges)
         , breaks(other.breaks)
+        , breakRanges(other.breakRanges)
         , provides(other.provides)
+        , providedVersions(other.providedVersions)
         , local_loaders(other.local_loaders)
         , game_versions(other.game_versions)
         , loader(other.loader)

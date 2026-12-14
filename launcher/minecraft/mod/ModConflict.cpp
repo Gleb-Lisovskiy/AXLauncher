@@ -198,6 +198,25 @@ bool anyCoversGameVersion(const QStringList& versions, const QString& gameVersio
                        [&gameVersion](const QString& version) { return coversGameVersion(version, gameVersion); });
 }
 
+/** Libraries the loader itself puts on the classpath rather than something in the mods folder.
+ *
+ *  NeoForge ships MixinExtras, so a mod that lists it as a dependency is not missing anything, and
+ *  there is no installed jar whose version could be compared against a range. */
+bool loaderProvides(const QString& id, bool forgeFamily)
+{
+    static const QSet<QString> forgeFamilyLibraries = { "mixinextras" };
+    return forgeFamily && forgeFamilyLibraries.contains(id.toLower());
+}
+
+/** The version to compare a dependency range against: the record's own version when it is the
+ *  mod that was asked for, and the bundled version when another jar merely provides it. */
+QString versionFor(const ModRecord& provider, const QString& id)
+{
+    if (provider.id.compare(id, Qt::CaseInsensitive) == 0)
+        return provider.version;
+    return provider.providedVersions.value(id.toLower());
+}
+
 }  // namespace
 
 ModRecord ModConflicts::recordFrom(const Mod& mod)
@@ -205,10 +224,14 @@ ModRecord ModConflicts::recordFrom(const Mod& mod)
     ModRecord record;
     record.id = mod.modId();
     record.name = mod.name();
+    record.version = mod.version();
     record.fileName = mod.fileinfo().fileName();
     record.dependencies = mod.dependencies();
+    record.dependencyRanges = mod.details().dependencyRanges;
     record.breaks = mod.details().breaks;
+    record.breakRanges = mod.details().breakRanges;
     record.provides = mod.details().provides;
+    record.providedVersions = mod.details().providedVersions;
     record.loaders = mod.details().local_loaders;
     record.enabled = mod.enabled();
 
@@ -296,12 +319,10 @@ QList<ModProblem> ModConflicts::scan(const QList<ModRecord>& mods, const ModScan
         return nullptr;
     };
 
-    auto satisfies = [&enabledWithId, &enabledProviding](const QString& id) -> bool {
-        if (enabledWithId(id))
-            return true;
-        if (enabledProviding(id))
-            return true;
-        return false;
+    auto satisfying = [&enabledWithId, &enabledProviding](const QString& id) -> const ModRecord* {
+        if (const auto* mod = enabledWithId(id))
+            return mod;
+        return enabledProviding(id);
     };
 
     auto satisfiesDisabled = [&disabledWithId, &disabledProviding](const QString& id) -> const ModRecord* {
@@ -354,8 +375,31 @@ QList<ModProblem> ModConflicts::scan(const QList<ModRecord>& mods, const ModScan
                 continue;
             seen.insert(dependency);
 
-            if (satisfies(dependency))
-                continue;  // the mod is there and switched on, which is all this can tell
+            // The loader supplies some libraries itself; there is no jar in the folder to check.
+            if (loaderProvides(dependency, contextIsForgeFamily))
+                continue;
+
+            if (const auto* installed = satisfying(dependency)) {
+                // The mod is there and switched on. If it declared a version range, the installed
+                // version still has to fall inside it; a range we cannot check (no version in the
+                // jar's metadata) proves nothing, so it is left alone. A bundled mod carries its
+                // own version, which is not the version of the jar that bundles it.
+                const auto range = mod.dependencyRanges.value(dependency.toLower());
+                const auto installedVersion = versionFor(*installed, dependency);
+                if (!range.isEmpty() && !installedVersion.isEmpty() && !coversGameVersion(range, installedVersion)) {
+                    ModProblem problem;
+                    problem.kind = ModProblem::Kind::WrongDependencyVersion;
+                    problem.severity = ModProblem::Severity::Error;
+                    problem.modName = labelOf(mod);
+                    problem.modId = mod.id;
+                    problem.fileName = mod.fileName;
+                    problem.other = dependency;
+                    problem.note = range;
+                    problem.installedVersion = installedVersion;
+                    problems.append(problem);
+                }
+                continue;
+            }
 
             ModProblem problem;
             problem.modName = labelOf(mod);
@@ -387,6 +431,13 @@ QList<ModProblem> ModConflicts::scan(const QList<ModRecord>& mods, const ModScan
 
             const auto* other = enabledWithId(forbidden);
             if (!other)
+                continue;
+
+            // The same applies the other way round: an incompatibility may be declared only for a
+            // range of versions, and a newer build outside that range is fine. If the installed
+            // version is unknown, the declaration is taken at face value.
+            const auto range = mod.breakRanges.value(forbidden.toLower());
+            if (!range.isEmpty() && !other->version.isEmpty() && !coversGameVersion(range, other->version))
                 continue;
 
             const auto pair = pairKey(mod.fileName, other->fileName);

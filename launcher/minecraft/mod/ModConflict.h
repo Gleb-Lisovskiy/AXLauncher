@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -20,12 +21,13 @@ class Mod;
  *  another one, and metadata that does not match the instance the mod was put into. */
 struct ModProblem {
     enum class Kind {
-        MissingDependency,   // a mod needs another one which is not installed at all
-        DisabledDependency,  // ...which is installed, but switched off
-        DuplicateModId,      // two enabled jars claim the same mod id
-        Incompatible,        // a mod says it cannot be loaded beside another one
-        WrongLoader,         // a jar is built for a loader the instance does not run
-        WrongGameVersion,    // a jar is not marked as working with the instance's game version
+        MissingDependency,       // a mod needs another one which is not installed at all
+        DisabledDependency,      // ...which is installed, but switched off
+        WrongDependencyVersion,  // ...which is installed, but in a version the dependent mod refuses
+        DuplicateModId,          // two enabled jars claim the same mod id
+        Incompatible,            // a mod says it cannot be loaded beside another one
+        WrongLoader,             // a jar is built for a loader the instance does not run
+        WrongGameVersion,        // a jar is not marked as working with the instance's game version
     };
 
     enum class Severity {
@@ -48,6 +50,8 @@ struct ModProblem {
     /** Anything else worth reading, such as the versions or loaders involved. Empty when there is
      *  nothing more to say. */
     QString note;
+    /** For a version problem, the version that is actually installed. Empty otherwise. */
+    QString installedVersion;
 };
 
 /** What a scan needs to know about one installed mod.
@@ -57,13 +61,25 @@ struct ModProblem {
 struct ModRecord {
     QString id;
     QString name;
+    /** The version the jar's metadata claims. Empty when it does not say. */
+    QString version;
     QString fileName;
     /** Mod IDs this mod needs. */
     QStringList dependencies;
+    /** The version range declared for each dependency, keyed by lowercase mod id. An id with no
+     *  range is absent, which means any version will do. */
+    QHash<QString, QString> dependencyRanges;
     /** Mod IDs this mod cannot be loaded beside. */
     QStringList breaks;
+    /** The version range the declared incompatibility applies to, keyed by lowercase mod id. An id
+     *  with no range is incompatible with every version. */
+    QHash<QString, QString> breakRanges;
     /** Mod IDs and aliases this mod stands in for. */
     QStringList provides;
+    /** The version of each provided id, keyed by lowercase id. A bundled (jar-in-jar) mod has its
+     *  own version, which is what a range written for it has to be checked against. An id whose
+     *  version is unknown is absent. */
+    QHash<QString, QString> providedVersions;
     /** The loaders the jar is built for, in lowercase. Empty when unknown, in which case nothing
      *  is assumed about it. */
     QStringList loaders;

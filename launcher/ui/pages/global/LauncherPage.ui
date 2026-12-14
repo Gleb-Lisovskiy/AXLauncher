@@ -379,6 +379,52 @@
             </property>
            </widget>
           </item>
+          <item row="6" column="0">
+           <widget class="QLabel" name="labelLocalFilesDir">
+            <property name="text">
+             <string>&amp;Local Files:</string>
+            </property>
+            <property name="toolTip">
+             <string>Folder holding mods, resource packs, texture packs and shader packs you keep across instances. Anything dropped into it shows up under the 'Local Files' tab of the corresponding download dialog; a markdown file named after a file, with a .md suffix, describes it.</string>
+            </property>
+            <property name="buddy">
+             <cstring>localFilesDirTextBox</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="6" column="1">
+           <widget class="QLineEdit" name="localFilesDirTextBox"/>
+          </item>
+          <item row="6" column="2">
+           <widget class="QPushButton" name="localFilesDirBrowseBtn">
+            <property name="text">
+             <string>Browse</string>
+            </property>
+           </widget>
+          </item>
+          <item row="7" column="0">
+           <widget class="QLabel" name="labelInstanceTemplatesDir">
+            <property name="toolTip">
+             <string>Folder where the Templates tab of the New Instance dialog keeps the templates you save, including the files and folders they carry. A relative folder is resolved against the launcher's data folder.</string>
+            </property>
+            <property name="text">
+             <string>&amp;Templates:</string>
+            </property>
+            <property name="buddy">
+             <cstring>instanceTemplatesDirTextBox</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="7" column="1">
+           <widget class="QLineEdit" name="instanceTemplatesDirTextBox"/>
+          </item>
+          <item row="7" column="2">
+           <widget class="QPushButton" name="instanceTemplatesDirBrowseBtn">
+            <property name="text">
+             <string>Browse</string>
+            </property>
+           </widget>
+          </item>
           <item row="1" column="0">
            <widget class="QLabel" name="labelTemplateDir">
             <property name="toolTip">
@@ -447,29 +493,6 @@
              </spacer>
             </item>
            </layout>
-          </item>
-          <item row="6" column="0">
-           <widget class="QLabel" name="labelLocalFilesDir">
-            <property name="text">
-             <string>&amp;Local Files:</string>
-            </property>
-            <property name="toolTip">
-             <string>Folder holding mods, resource packs, texture packs and shader packs you keep across instances. Anything dropped into it shows up under the 'Local Files' tab of the corresponding download dialog; a markdown file named after a file, with a .md suffix, describes it.</string>
-            </property>
-            <property name="buddy">
-             <cstring>localFilesDirTextBox</cstring>
-            </property>
-           </widget>
-          </item>
-          <item row="6" column="1">
-           <widget class="QLineEdit" name="localFilesDirTextBox"/>
-          </item>
-          <item row="6" column="2">
-           <widget class="QPushButton" name="localFilesDirBrowseBtn">
-            <property name="text">
-             <string>Browse</string>
-            </property>
-           </widget>
           </item>
          </layout>
         </widget>
@@ -857,6 +880,8 @@
   <tabstop>downloadsDirBrowseBtn</tabstop>
   <tabstop>localFilesDirTextBox</tabstop>
   <tabstop>localFilesDirBrowseBtn</tabstop>
+  <tabstop>instanceTemplatesDirTextBox</tabstop>
+  <tabstop>instanceTemplatesDirBrowseBtn</tabstop>
   <tabstop>additionalInstDirsList</tabstop>
   <tabstop>addInstDirBtn</tabstop>
   <tabstop>removeInstDirBtn</tabstop>

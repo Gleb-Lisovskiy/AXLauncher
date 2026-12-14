@@ -337,7 +337,7 @@ QString InstanceTemplateStore::dataDir() const
 
 QString InstanceTemplateStore::payloadDir(const QString& id) const
 {
-    return FS::PathCombine(dataDir(), "instance_templates", id);
+    return FS::PathCombine(dataDir(), id);
 }
 
 bool InstanceTemplateStore::stageFiles(InstanceTemplate& tpl, QString* error, const CopyProgress& progress)

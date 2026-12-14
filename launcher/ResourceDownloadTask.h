@@ -22,6 +22,7 @@
 #include "net/NetJob.h"
 #include "tasks/SequentialTask.h"
 
+#include "minecraft/mod/tasks/LocalResourceIconTask.h"
 #include "minecraft/mod/tasks/LocalResourceUpdateTask.h"
 #include "modplatform/ModIndex.h"
 
@@ -52,6 +53,7 @@ class ResourceDownloadTask : public SequentialTask {
     NetJob::Ptr m_filesNetJob;
     Task::Ptr m_copyTask;
     LocalResourceUpdateTask::Ptr m_update_task;
+    LocalResourceIconTask::Ptr m_icon_task;
 
     void downloadProgressChanged(qint64 current, qint64 total);
     void downloadFailed(QString reason);

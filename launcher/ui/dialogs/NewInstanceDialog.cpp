@@ -122,10 +122,12 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 
     QString templateDir = APPLICATION->settings()->get("TemplateDir").toString();
     if (templateDir.isEmpty() || !QDir(templateDir).exists()) {
+        m_templateDirAvailable = false;
         m_copyTemplateDirCheckbox->setChecked(false);
         m_copyTemplateDirCheckbox->setEnabled(false);
         m_copyTemplateDirCheckbox->setToolTip(tr("Template directory does not exist."));
     } else {
+        m_templateDirAvailable = true;
         m_copyTemplateDirCheckbox->setChecked(true);
         m_copyTemplateDirCheckbox->setEnabled(true);
 
@@ -146,6 +148,9 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
         }
 #endif
     }
+
+    m_copyTemplateDirPreference = m_copyTemplateDirCheckbox->isChecked();
+    m_copyTemplateDirToolTip = m_copyTemplateDirCheckbox->toolTip();
 
     auto* checkboxButtonsContainer = new QVBoxLayout(this);
     checkboxButtonsContainer->addWidget(m_copyTemplateDirCheckbox);
@@ -479,5 +484,21 @@ void NewInstanceDialog::selectedPageChanged(BasePage* previous, BasePage* select
     auto* nextPage = dynamic_cast<ModpackProviderBasePage*>(selected);
     if (nextPage) {
         nextPage->setSearchTerm(m_searchTerm);
+    }
+
+    // A template already copies its own files when the instance is created; also copying the
+    // global instance template on top would mix two recipes. The checkbox is therefore switched
+    // off while the Templates tab is open and put back the way the user had it afterwards.
+    const bool wasTemplatePage = dynamic_cast<TemplatePage*>(previous) != nullptr;
+    const bool isTemplatePage = dynamic_cast<TemplatePage*>(selected) != nullptr;
+    if (!wasTemplatePage && isTemplatePage) {
+        m_copyTemplateDirPreference = m_copyTemplateDirCheckbox->isChecked();
+        m_copyTemplateDirCheckbox->setChecked(false);
+        m_copyTemplateDirCheckbox->setEnabled(false);
+        m_copyTemplateDirCheckbox->setToolTip(tr("The Templates tab already copies the selected template."));
+    } else if (wasTemplatePage && !isTemplatePage) {
+        m_copyTemplateDirCheckbox->setEnabled(m_templateDirAvailable);
+        m_copyTemplateDirCheckbox->setChecked(m_templateDirAvailable && m_copyTemplateDirPreference);
+        m_copyTemplateDirCheckbox->setToolTip(m_copyTemplateDirToolTip);
     }
 }

@@ -21,8 +21,6 @@ class TexturePackResourcePage : public ResourcePage {
                             const ResourceAPI* api,
                             TexturePackResourceModel* model = nullptr);
 
-    inline auto libraryType() const -> LibraryIndex::Type override { return LibraryIndex::Type::TexturePack; }
-
    protected slots:
     void triggerSearch() override;
 };

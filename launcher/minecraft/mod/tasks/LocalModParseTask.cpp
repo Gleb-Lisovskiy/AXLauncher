@@ -2,9 +2,12 @@
 
 #include <qdcss.h>
 #include <toml++/toml.h>
+#include <QDir>
+#include <QHash>
 #include <QJsonArray>
 #include <QFile>
 #include <QTemporaryFile>
+#include <QPixmap>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -298,13 +301,21 @@ ModDetails ReadMCModTOML(const QByteArray& contents)
                 continue;
             }
             const auto id = QString::fromStdString(modId->get());
+
+            // The range is what says whether an installed version actually satisfies the entry.
+            // It is kept for ordinary dependencies and for incompatibilities alike: a mod that
+            // refuses only old builds of another one must not be reported against a new build.
+            QString versionRange;
+            if (auto rangeDatum = (*dep_table)["versionRange"].as_string()) {
+                versionRange = QString::fromStdString(rangeDatum->get()).trimmed();
+            }
+            const auto rangeKey = id.toLower();
+
             // The range a mod gives for Minecraft is the only thing in here that says which game
             // versions it can be loaded into, so it is kept rather than filtered out with the rest
             // of the pseudo-dependencies.
             if (id.compare("minecraft", Qt::CaseInsensitive) == 0) {
-                if (auto versionRange = (*dep_table)["versionRange"].as_string()) {
-                    appendGameVersion(details.game_versions, QString::fromStdString(versionRange->get()));
-                }
+                appendGameVersion(details.game_versions, versionRange);
                 continue;
             }
             if (ignoreModIds.contains(id)) {
@@ -313,8 +324,12 @@ ModDetails ReadMCModTOML(const QByteArray& contents)
             auto type = neoForgeDepType(dep_table);
             if ((type && *type == "required") || isForgeDep(dep_table)) {
                 details.dependencies.append(id);
+                if (!versionRange.isEmpty())
+                    details.dependencyRanges.insert(rangeKey, versionRange);
             } else if (type && *type == "incompatible") {
                 details.breaks.append(id);
+                if (!versionRange.isEmpty())
+                    details.breakRanges.insert(rangeKey, versionRange);
             }
         }
     };
@@ -748,8 +763,25 @@ QByteArray readAllBytes(MMCZip::ArchiveReader::File* file)
 }
 }  // namespace
 
-static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& filePath)
+static QString resolveJarVersionPlaceholder(QString version, const QString& manifestVersion)
 {
+    if (version == "${file.jarVersion}" && !manifestVersion.isEmpty())
+        return manifestVersion;
+    return version;
+}
+
+static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& filePath, const QString& outerManifestVersion = {})
+{
+    auto addProvided = [&details](const QString& id, const QString& version) {
+        if (id.isEmpty())
+            return;
+        if (!details.provides.contains(id))
+            details.provides.append(id);
+        // The bundled mod's own version, which is not the version of the jar carrying it.
+        if (!version.isEmpty() && !details.providedVersions.contains(id.toLower()))
+            details.providedVersions.insert(id.toLower(), version);
+    };
+
     MMCZip::ArchiveReader zip(filePath);
     QStringList nested;
     parseOld(zip, [&nested](MMCZip::ArchiveReader::File* file, bool&) {
@@ -782,7 +814,7 @@ static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& f
     });
     for (const auto& n : nested) {
         MMCZip::ArchiveReader innerZip(filePath);
-        parseOld(innerZip, [&n, &details](MMCZip::ArchiveReader::File* file, bool& stop) {
+        parseOld(innerZip, [&n, &details, &addProvided, &outerManifestVersion](MMCZip::ArchiveReader::File* file, bool& stop) {
             if (file->filename() == n) {
                 QByteArray bytes = readAllBytes(file);
                 if (!bytes.isEmpty()) {
@@ -794,8 +826,24 @@ static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& f
                         tmp.close();
                         QString tmpPath = tmp.fileName();
                         MMCZip::ArchiveReader nested(tmpPath);
-                        parseOld(nested, [&details](MMCZip::ArchiveReader::File* nf, bool& nstop) {
+                        QString nestedManifestVersion;
+                        parseOld(nested, [&details, &addProvided, &nestedManifestVersion, &outerManifestVersion](MMCZip::ArchiveReader::File* nf, bool& nstop) {
                             QString fn = nf->filename();
+                            if (fn == "META-INF/MANIFEST.MF") {
+                                QByteArray d = readAllBytes(nf);
+                                if (!d.isEmpty()) {
+                                    for (const auto& line : QString(d).split(s_newlineRegex)) {
+                                        if (line.startsWith("Implementation-Version: ", Qt::CaseInsensitive)) {
+                                            nestedManifestVersion = line.mid(QString("Implementation-Version: ").size()).trimmed();
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (nestedManifestVersion.isEmpty())
+                                    nestedManifestVersion = outerManifestVersion;
+                                nf->skip();
+                                return false;
+                            }
                             if (fn == "fabric.mod.json") {
                                 QByteArray d = readAllBytes(nf);
                                 if (!d.isEmpty()) {
@@ -803,13 +851,23 @@ static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& f
                                         QJsonDocument doc = QJsonDocument::fromJson(d);
                                         if (doc.isObject()) {
                                             auto obj = doc.object();
-                                            QString id = obj.value("id").toString();
-                                            if (!id.isEmpty() && !details.provides.contains(id)) details.provides.append(id);
+                                            addProvided(obj.value("id").toString(), obj.value("version").toString());
                                             auto prov = obj.value("provides");
                                             if (prov.isArray()) for (auto v : prov.toArray()) {
-                                                QString p = v.isString() ? v.toString() : v.toObject().value("id").toString();
-                                                if (!p.isEmpty() && !details.provides.contains(p)) details.provides.append(p);
-                                            } else if (prov.isObject()) for (auto k : prov.toObject().keys()) if (!k.isEmpty() && !details.provides.contains(k)) details.provides.append(k);
+                                                QString p;
+                                                QString pv;
+                                                if (v.isString()) {
+                                                    p = v.toString();
+                                                } else {
+                                                    auto o = v.toObject();
+                                                    p = o.value("id").toString();
+                                                    pv = o.value("version").toString();
+                                                }
+                                                addProvided(p, pv);
+                                            } else if (prov.isObject()) {
+                                                auto o = prov.toObject();
+                                                for (auto k : o.keys()) addProvided(k, o.value(k).toString());
+                                            }
                                         }
                                     } catch (...) {}
                                 }
@@ -821,12 +879,19 @@ static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& f
                                         QJsonDocument doc = QJsonDocument::fromJson(d);
                                         if (doc.isObject()) {
                                             auto ql = doc.object().value("quilt_loader").toObject();
-                                            QString id = ql.value("id").toString();
-                                            if (!id.isEmpty() && !details.provides.contains(id)) details.provides.append(id);
+                                            addProvided(ql.value("id").toString(), ql.value("version").toString());
                                             auto prov = ql.value("provides");
                                             if (prov.isArray()) for (auto v : prov.toArray()) {
-                                                QString p = v.isString() ? v.toString() : v.toObject().value("id").toString();
-                                                if (!p.isEmpty() && !details.provides.contains(p)) details.provides.append(p);
+                                                QString p;
+                                                QString pv;
+                                                if (v.isString()) {
+                                                    p = v.toString();
+                                                } else {
+                                                    auto o = v.toObject();
+                                                    p = o.value("id").toString();
+                                                    pv = o.value("version").toString();
+                                                }
+                                                addProvided(p, pv);
                                             }
                                         }
                                     } catch (...) {}
@@ -837,8 +902,13 @@ static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& f
                                 if (!d.isEmpty()) {
                                     try {
                                         ModDetails nd = ReadMCModTOML(d);
-                                        if (!nd.mod_id.isEmpty() && !details.provides.contains(nd.mod_id)) details.provides.append(nd.mod_id);
-                                        for (auto p : nd.provides) if (!p.isEmpty() && !details.provides.contains(p)) details.provides.append(p);
+                                        const QString manifestVersion = nestedManifestVersion.isEmpty() ? outerManifestVersion : nestedManifestVersion;
+                                        nd.version = resolveJarVersionPlaceholder(nd.version, manifestVersion);
+                                        addProvided(nd.mod_id, nd.version);
+                                        for (auto p : nd.provides) {
+                                            auto ver = nd.providedVersions.value(p.toLower());
+                                            addProvided(p, ver.isEmpty() ? nd.version : ver);
+                                        }
                                     } catch (...) {}
                                 }
                                 nstop = true; return true;
@@ -847,7 +917,7 @@ static void collectNestedJarIdsAndProvides(ModDetails& details, const QString& f
                                 if (!d.isEmpty()) {
                                     try {
                                         ModDetails nd = ReadMCModInfo(d);
-                                        if (!nd.mod_id.isEmpty() && !details.provides.contains(nd.mod_id)) details.provides.append(nd.mod_id);
+                                        addProvided(nd.mod_id, nd.version);
                                     } catch (...) {}
                                 }
                                 nstop = true; return true;
@@ -924,6 +994,42 @@ QString optifineVersionFromFileName(const QString& fileName)
     return version;
 }
 
+/** A path as the archive stores it, cleaned the way ArchiveReader::exists() cleans it. */
+QString normalizeArchivePath(QString path)
+{
+    path.replace('\\', '/');
+    path = QDir::cleanPath(path);
+    while (path.startsWith('/'))
+        path.remove(0, 1);
+    return path;
+}
+
+/** A mod's metadata names the icon it wants to show, but many jars leave that out and instead
+ *  ship the namespace icon the game itself uses. When the named file is absent, fall back to
+ *  assets/<mod id>/icon.png, then to assets/<mod id>/logo.png. The value stored is the archive's
+ *  own spelling of the path because the icon is read back by exact name. */
+void applyFallbackIcon(ModDetails& details, const QHash<QString, QString>& archiveFiles)
+{
+    if (!details.icon_file.isEmpty()) {
+        if (auto it = archiveFiles.constFind(normalizeArchivePath(details.icon_file).toLower()); it != archiveFiles.constEnd()) {
+            details.icon_file = it.value();
+            return;
+        }
+    }
+
+    if (details.mod_id.isEmpty())
+        return;
+
+    static const QStringList fallbackNames = { QStringLiteral("icon.png"), QStringLiteral("logo.png") };
+    for (const auto& name : fallbackNames) {
+        const QString fallback = normalizeArchivePath(QStringLiteral("assets/%1/%2").arg(details.mod_id, name));
+        if (auto it = archiveFiles.constFind(fallback.toLower()); it != archiveFiles.constEnd()) {
+            details.icon_file = it.value();
+            return;
+        }
+    }
+}
+
 bool processZIP(Mod& mod, [[maybe_unused]] ProcessingLevel level)
 {
     ModDetails details;
@@ -936,10 +1042,43 @@ bool processZIP(Mod& mod, [[maybe_unused]] ProcessingLevel level)
     QString manifestVersion = {};
     QByteArray nilData = {};
     QString nilFilePath = {};
+    QStringList loaders;
+    bool hasJarJar = false;
+    bool isOptiFineJar = false;
+    QHash<QString, QString> archiveFiles;
 
-    if (const auto result = zip.parse([&details, &baseForgePopulated, &manifestVersion, &isValid, &nilData, &isNilMod, &nilFilePath](
-                       MMCZip::ArchiveReader::File* file) -> Result<bool> {
+    auto noteLoader = [&loaders](const QString& loader) {
+        if (!loaders.contains(loader))
+            loaders.append(loader);
+    };
+
+    if (const auto result = zip.parse([&](MMCZip::ArchiveReader::File* file) -> Result<bool> {
             auto filePath = file->filename();
+            if (file->isFile()) {
+                const QString cleanedPath = normalizeArchivePath(filePath);
+                archiveFiles.insert(cleanedPath.toLower(), cleanedPath);
+            }
+
+            if (filePath == "fabric.mod.json")
+                noteLoader("fabric");
+            else if (filePath == "quilt.mod.json")
+                noteLoader("quilt");
+            else if (filePath == "META-INF/neoforge.mods.toml")
+                noteLoader("neoforge");
+            else if (filePath == "META-INF/mods.toml" || filePath == "mcmod.info")
+                noteLoader("forge");
+            else if (filePath == "litemod.json")
+                noteLoader("liteloader");
+            else if (filePath == "META-INF/nil/mappings.json")
+                noteLoader("nilloader");
+
+            if (filePath == "META-INF/jarjar/metadata.json" ||
+                ((filePath.startsWith("META-INF/jars/") || filePath.startsWith("META-INF/jarjar/")) && filePath.endsWith(".jar"))) {
+                hasJarJar = true;
+            }
+            if (filePath == "optifine/OptiFineForgeTweaker.class" || filePath == "optifine/OptiFineTweaker.class") {
+                isOptiFineJar = true;
+            }
 
             if (filePath == "META-INF/mods.toml" || filePath == "META-INF/neoforge.mods.toml") {
                 TRY_INTO(details, file->readAll().transform([](const auto& v) { return ReadMCModTOML(v); }))
@@ -952,7 +1091,8 @@ bool processZIP(Mod& mod, [[maybe_unused]] ProcessingLevel level)
                     details.version = manifestVersion;
                 }
                 baseForgePopulated = true;
-                return details.version != "${file.jarVersion}";
+                // Keep scanning: we still want loader/jarjar hints and a manifest that may appear later.
+                return false;
             }
             if (filePath == "META-INF/MANIFEST.MF") {
                 // quick and dirty line-by-line parser
@@ -970,43 +1110,48 @@ bool processZIP(Mod& mod, [[maybe_unused]] ProcessingLevel level)
                 if (manifestVersion.contains("task ':jar' property 'archiveVersion'") || manifestVersion == "") {
                     manifestVersion = "NONE";
                 }
-                if (baseForgePopulated) {
+                if (baseForgePopulated && (details.version.isEmpty() || details.version == "${file.jarVersion}")) {
                     details.version = manifestVersion;
                 }
-                return baseForgePopulated;
+                TRY(file->skip());
+                return false;
             }
             if (filePath == "mcmod.info") {
                 TRY_INTO(details, file->readAll().transform([](const auto& v) { return ReadMCModInfo(v); }))
                 isValid = true;
-                return true;
+                TRY(file->skip());
+                return false;
             }
             if (filePath == "quilt.mod.json") {
                 TRY_INTO(details, file->readAll().transform([](const auto& v) { return ReadQuiltModInfo(v); }))
                 isValid = true;
-                return true;
+                TRY(file->skip());
+                return false;
             }
             if (filePath == "fabric.mod.json") {
                 TRY_INTO(details, file->readAll().transform([](const auto& v) { return ReadFabricModInfo(v); }))
                 isValid = true;
-                return true;
+                TRY(file->skip());
+                return false;
             }
             if (filePath == "forgeversion.properties") {
                 TRY_INTO(details, file->readAll().transform([](const auto& v) { return ReadForgeInfo(v); }))
                 isValid = true;
-                return true;
+                TRY(file->skip());
+                return false;
             }
             if (filePath == "META-INF/nil/mappings.json") {
                 // nilloader uses the filename of the metadata file for the modid, so we can't know the exact filename
                 // thankfully, there is a good file to use as a canary so we don't look for nil meta all the time
                 isNilMod = true;
                 TRY(file->skip());
-                return !nilFilePath.isEmpty();
+                return false;
             }
             // nilmods can shade nilloader to be able to run as a standalone agent - which includes nilloader's own meta file
             if (filePath.endsWith(".nilmod.css") && filePath != "nilloader.nilmod.css") {
                 TRY_INTO(nilData, file->readAll())
                 nilFilePath = filePath;
-                return isNilMod;
+                return false;
             }
             TRY(file->skip());
             return false;
@@ -1014,64 +1159,61 @@ bool processZIP(Mod& mod, [[maybe_unused]] ProcessingLevel level)
         qWarning() << "Could not parse mod zip:" << result.error();
         return false;
     }
-    if (isNilMod) {
+    if (isNilMod && !nilFilePath.isEmpty()) {
         details = ReadNilModInfo(nilData, nilFilePath);
         isValid = true;
     }
     if (isValid) {
-        details.local_loaders = detectLoaders(mod.fileinfo().filePath());
+        details.local_loaders = loaders;
         if (details.local_loaders.isEmpty())
             details.local_loaders = { "java" };
-        collectNestedJarIdsAndProvides(details, mod.fileinfo().filePath());
+        if (hasJarJar)
+            collectNestedJarIdsAndProvides(details, mod.fileinfo().filePath(), manifestVersion);
+        details.version = resolveJarVersionPlaceholder(details.version, manifestVersion);
         // Known universal/cross-loader mods that ship Fabric metadata but work on other loaders
         static const QStringList universalCrossLoader = { "xbob_modloader", "customskinloader-bootstrap" };
         if (universalCrossLoader.contains(details.mod_id)) {
             details.local_loaders = { "java" };
         }
+        applyFallbackIcon(details, archiveFiles);
         mod.setDetails(details);
         return true;
     }
     // OptiFine has no metadata file to read, so give it the identity other mods know it by.
-    if (isOptiFine(mod.fileinfo().filePath())) {
+    if (isOptiFineJar) {
         details = {};
         details.mod_id = "optifine";
         details.name = "OptiFine";
         details.version = optifineVersionFromFileName(mod.fileinfo().completeBaseName());
         details.local_loaders = { "forge" };
+        applyFallbackIcon(details, archiveFiles);
         mod.setDetails(details);
         return true;
     }
     // Fallback: if the jar only bundles mods via jarjar and has no root metadata, synthesize a mod
     // that provides the nested mod IDs so dependency checks work.
-    {
-        MMCZip::ArchiveReader bundleZip(mod.fileinfo().filePath());
-        bool hasJarJar = false;
-        parseOld(bundleZip, [&hasJarJar](MMCZip::ArchiveReader::File* file, bool&) {
-            QString name = file->filename();
-            if (name == "META-INF/jarjar/metadata.json" || ((name.startsWith("META-INF/jars/") || name.startsWith("META-INF/jarjar/")) && name.endsWith(".jar"))) {
-                hasJarJar = true;
-            }
-            file->skip();
-            return true;
-        });
-        if (hasJarJar) {
-            ModDetails synthetic;
-            synthetic.local_loaders = detectLoaders(mod.fileinfo().filePath());
-            if (synthetic.local_loaders.isEmpty())
-                synthetic.local_loaders = { "java" };
-            collectNestedJarIdsAndProvides(synthetic, mod.fileinfo().filePath());
-            if (!synthetic.provides.isEmpty()) {
-                // Use the first provided mod ID as the mod id if none present; keep name/file-based
-                synthetic.mod_id = synthetic.provides.first();
-                synthetic.name = mod.fileinfo().baseName();
+    if (hasJarJar) {
+        ModDetails synthetic;
+        synthetic.local_loaders = loaders;
+        if (synthetic.local_loaders.isEmpty())
+            synthetic.local_loaders = { "java" };
+        collectNestedJarIdsAndProvides(synthetic, mod.fileinfo().filePath(), manifestVersion);
+        if (!synthetic.provides.isEmpty()) {
+            // Use the first provided mod ID as the mod id if none present; keep name/file-based
+            synthetic.mod_id = synthetic.provides.first();
+            synthetic.name = mod.fileinfo().baseName();
+            // The wrapper carries no metadata of its own, so the bundled mod's version is the
+            // only real one there is; "bundled" is just a marker for when even that is absent.
+            synthetic.version = resolveJarVersionPlaceholder(synthetic.providedVersions.value(synthetic.mod_id.toLower()), manifestVersion);
+            if (synthetic.version.isEmpty())
                 synthetic.version = "bundled";
-                static const QStringList universalCrossLoader = { "xbob_modloader", "customskinloader-bootstrap" };
-                if (universalCrossLoader.contains(synthetic.mod_id)) {
-                    synthetic.local_loaders = { "java" };
-                }
-                mod.setDetails(synthetic);
-                return true;
+            static const QStringList universalCrossLoader = { "xbob_modloader", "customskinloader-bootstrap" };
+            if (universalCrossLoader.contains(synthetic.mod_id)) {
+                synthetic.local_loaders = { "java" };
             }
+            applyFallbackIcon(synthetic, archiveFiles);
+            mod.setDetails(synthetic);
+            return true;
         }
     }
     return false;  // no valid mod found in archive
@@ -1163,6 +1305,12 @@ void LocalModParseTask::executeTask()
 {
     Mod mod{ m_modFile };
     ModUtils::process(mod, ModUtils::ProcessingLevel::Full);
+
+    // Preload icon off the UI thread to avoid blocking the view when it asks for icons.
+    if (!m_aborted && !mod.iconPath().isEmpty()) {
+        QPixmap pixmap;
+        ModUtils::loadIconFile(mod, &pixmap);
+    }
 
     m_result->details = mod.details();
 

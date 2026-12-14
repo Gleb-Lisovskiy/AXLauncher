@@ -59,7 +59,9 @@ runs:
         BUILD_DIR: build
         INSTALL_DIR: install
       run: |
-        meson install -C "$BUILD_DIR" --destdir "$INSTALL_DIR" --no-rebuild
+        # Meson resolves a relative --destdir against the build directory, so
+        # pass an absolute one to install into the workspace directory below.
+        meson install -C "$BUILD_DIR" --destdir "$PWD/$INSTALL_DIR" --no-rebuild
 
         cd ${{ env.INSTALL_DIR }}
 
@@ -71,6 +73,49 @@ runs:
         "$MACDEPLOYQT" "PrismLauncher.app" -always-overwrite
 
         chmod +x "PrismLauncher.app/Contents/MacOS/prismlauncher"
+
+        # macdeployqt only copies Qt frameworks. The launcher also links
+        # Homebrew libraries (cmark, libarchive, qrencode and their own
+        # dependencies); bundle those dylibs too, otherwise the app only runs
+        # on machines that happen to have the same Homebrew prefix.
+        APP="PrismLauncher.app"
+        FRAMEWORKS="$APP/Contents/Frameworks"
+        mkdir -p "$FRAMEWORKS"
+
+        bundle_library() {
+          local lib="$1" base dest dep
+          base="$(basename "$lib")"
+          dest="$FRAMEWORKS/$base"
+          if [ -f "$dest" ]; then
+            return
+          fi
+          cp "$lib" "$dest"
+          chmod u+w "$dest"
+          install_name_tool -id "@rpath/$base" "$dest"
+          for dep in $(otool -L "$dest" | tail -n +2 | awk '{print $1}'); do
+            case "$dep" in
+              /usr/local/* | /opt/homebrew/*)
+                bundle_library "$dep"
+                install_name_tool -change "$dep" "@rpath/$(basename "$dep")" "$dest"
+                ;;
+            esac
+          done
+        }
+
+        install_name_tool -add_rpath "@executable_path/../Frameworks" \
+          "$APP/Contents/MacOS/prismlauncher" 2>/dev/null || true
+
+        for target in "$APP/Contents/MacOS/"* "$FRAMEWORKS"/*.dylib; do
+          [ -f "$target" ] || continue
+          for dep in $(otool -L "$target" | tail -n +2 | awk '{print $1}'); do
+            case "$dep" in
+              /usr/local/* | /opt/homebrew/*)
+                bundle_library "$dep"
+                install_name_tool -change "$dep" "@rpath/$(basename "$dep")" "$target"
+                ;;
+            esac
+          done
+        done
 
         if [ -n '${{ inputs.apple-codesign-id }}' ]; then
           APPLE_CODESIGN_ID='${{ inputs.apple-codesign-id }}'

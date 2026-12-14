@@ -16,8 +16,6 @@ class ResourcePackResourcePage : public ResourcePage {
    public:
     ResourcePackResourcePage(ResourceDownloadDialog* dialog, BaseInstance& instance, ResourceProviderData provider, const ResourceAPI* api);
 
-    inline auto libraryType() const -> LibraryIndex::Type override { return LibraryIndex::Type::ResourcePack; }
-
    protected slots:
     void triggerSearch() override;
 };

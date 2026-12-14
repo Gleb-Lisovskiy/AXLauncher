@@ -68,7 +68,7 @@ jobs:
             vcvars-arch: arm64
             qt-version: 6.11.2
 
-          - os: macos-26
+          - os: macos-15-intel
             artifact-name: macOS
             macosx-deployment-target: 13.0
             qt-version: 6.11.2
@@ -84,6 +84,9 @@ jobs:
       BUILD_PLATFORM: official
       BUILD_TYPE: ${{ inputs.build-type || 'Debug' }}
       MESON_BUILD_DIR: build
+      # setup-msys2 defaults to a minimal PATH, which hides the Java toolchain
+      # Meson needs to detect. Inherit the runner PATH like the test step does.
+      MSYS2_PATH_TYPE: inherit
 
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macosx-deployment-target }}
 
@@ -112,22 +115,98 @@ jobs:
       ##
 
       - name: Configure project
+        env:
+          # MSYS2 rewrites a bare "/" argument to its own root, which would put
+          # the install prefix in the wrong place when packaging.
+          MSYS2_ARG_CONV_EXCL: '*'
         run: |
+          extra_args=()
+          # Official Qt packages for some architectures report their build-time
+          # host prefix in the .pc files, so Meson cannot locate uic/moc there.
+          # Exposing the real tool directories through PATH lets it find them.
+          if [ "${{ runner.os }}" != "Windows" ] && [ -n "${QT_ROOT_DIR:-}" ]; then
+            export PATH="$QT_ROOT_DIR/libexec:$QT_ROOT_DIR/bin:$PATH"
+          fi
+          # install-qt-action rewrites PKG_CONFIG_PATH, dropping the keg-only
+          # Homebrew libarchive metadata added by the setup action.
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            libarchive_prefix="$(brew --prefix libarchive)"
+            export PKG_CONFIG_PATH="$libarchive_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+            export LDFLAGS="-L$libarchive_prefix/lib${LDFLAGS:+ $LDFLAGS}"
+            export CPPFLAGS="-I$libarchive_prefix/include${CPPFLAGS:+ $CPPFLAGS}"
+          fi
+          # Git for Windows ships its own link.exe in /usr/bin, which Meson
+          # otherwise picks up instead of MSVC's linker. Put the MSVC toolchain
+          # directory (as reported by the VS developer shell) first on PATH.
+          if [ "${{ runner.os }}" = "Windows" ] && [ "${{ matrix.msystem }}" = "" ]; then
+            target="${{ matrix.vcvars-arch }}"
+            if [ "$target" = "amd64" ]; then target=x64; fi
+            triplet=x64-windows
+            if [ "$target" = "arm64" ]; then triplet=arm64-windows; fi
+            host="${VSCMD_ARG_HOST_ARCH:-x64}"
+            if [ -n "${VCToolsInstallDir:-}" ]; then
+              msvc_bin="$(cygpath -u "${VCToolsInstallDir%\\}")/bin/Host${host}/${target}"
+              if [ -d "$msvc_bin" ]; then
+                export PATH="$msvc_bin:$PATH"
+                # Persist for the build/test steps: MSYS2's GNU link would
+                # otherwise shadow MSVC's linker there (PATH set in one step
+                # does not carry over to the next one).
+                echo "$(cygpath -m "$msvc_bin")" >> "$GITHUB_PATH"
+              fi
+            fi
+            # Later setup steps replace PKG_CONFIG_PATH, so add vcpkg's
+            # pkg-config metadata (used by libarchive, qrencode, zlib, ...) here.
+            # pkgconf is a native Windows program, so it needs a Windows-style
+            # path (cygpath -m), not the POSIX path Git Bash uses internally.
+            vcpkg_pc="$(cygpath -m "${VCPKG_INSTALLATION_ROOT}")/installed/$triplet/lib/pkgconfig"
+            export PKG_CONFIG_PATH="$vcpkg_pc${PKG_CONFIG_PATH:+;$PKG_CONFIG_PATH}"
+            # Meson does not offer c++23 for MSVC; /std:c++latest is equivalent.
+            extra_args+=("-Dcpp_std=c++latest")
+          fi
           buildtype=$(echo "$BUILD_TYPE" | tr '[:upper:]' '[:lower:]')
           meson setup "$MESON_BUILD_DIR" \
             --buildtype "$buildtype" \
             --prefix=/ \
             -Dbuild_platform="$BUILD_PLATFORM" \
-            -Dbuild_artifact="$ARTIFACT_NAME"
+            -Dbuild_artifact="$ARTIFACT_NAME" \
+            "${extra_args[@]}"
 
       - name: Run build
         run: |
+          # PATH/GITHUB_PATH from configure does not always survive to MSYS2/bash
+          # steps on Windows runners; ensure MSVC's link.exe wins over GNU link.
+          if [ "${{ runner.os }}" = "Windows" ] && [ "${{ matrix.msystem }}" = "" ]; then
+            target="${{ matrix.vcvars-arch }}"
+            if [ "$target" = "amd64" ]; then target=x64; fi
+            host="${VSCMD_ARG_HOST_ARCH:-x64}"
+            if [ -n "${VCToolsInstallDir:-}" ]; then
+              msvc_bin="$(cygpath -u "${VCToolsInstallDir%\\}")/bin/Host${host}/${target}"
+              if [ -d "$msvc_bin" ]; then
+                export PATH="$msvc_bin:$PATH"
+              fi
+            fi
+          fi
           meson compile -C "$MESON_BUILD_DIR"
 
       - name: Run tests
         env:
           MSYS2_PATH_TYPE: inherit
         run: |
+          # Qt's llvm-mingw bundle ships its own libc++/libunwind, which do not
+          # match the MSYS2 CLANG64 runtime the launcher is linked against.
+          # Meson puts Qt's bin first on the test PATH, so copy the correct
+          # runtime next to the test executable, which is searched first.
+          if [ "${{ matrix.msystem }}" != "" ]; then
+            cp -f /clang64/bin/libc++*.dll /clang64/bin/libunwind*.dll "$MESON_BUILD_DIR/tests/" 2>/dev/null || true
+          fi
+          # The MSVC build links vcpkg libraries at runtime; their DLLs are not
+          # on the test PATH, so place them next to the test executable.
+          if [ "${{ runner.os }}" = "Windows" ] && [ "${{ matrix.msystem }}" = "" ]; then
+            triplet=x64-windows
+            if [ "${{ matrix.vcvars-arch }}" = "arm64" ]; then triplet=arm64-windows; fi
+            vcpkg_bin="$(cygpath -u "${VCPKG_INSTALLATION_ROOT}")/installed/$triplet/bin"
+            cp -f "$vcpkg_bin/"*.dll "$MESON_BUILD_DIR/tests/" 2>/dev/null || true
+          fi
           meson test -C "$MESON_BUILD_DIR" --print-errorlogs
 
       ##

@@ -214,6 +214,15 @@ void LauncherPage::on_templateDirBrowseBtn_clicked()
     }
 }
 
+void LauncherPage::on_instanceTemplatesDirBrowseBtn_clicked()
+{
+    QString rawDir = QFileDialog::getExistingDirectory(this, tr("Templates Folder"), APPLICATION->templatesDirectory());
+
+    if (!rawDir.isEmpty() && QDir(rawDir).exists()) {
+        ui->instanceTemplatesDirTextBox->setText(QDir::cleanPath(QDir(rawDir).absolutePath()));
+    }
+}
+
 void LauncherPage::on_skinsDirBrowseBtn_clicked()
 {
     QString rawDir = QFileDialog::getExistingDirectory(this, tr("Skins Folder"), ui->skinsDirTextBox->text());
@@ -281,6 +290,8 @@ void LauncherPage::applySettings()
     s->set("JavaDir", ui->javaDirTextBox->text());
     s->set("LocalFilesDir", ui->localFilesDirTextBox->text());
     s->set("TemplateDir", ui->templateDirTextBox->text());
+    const QString templatesDir = ui->instanceTemplatesDirTextBox->text().trimmed();
+    s->set("InstanceTemplatesDir", templatesDir.isEmpty() ? QStringLiteral("instance_templates") : templatesDir);
     s->set("DownloadsDirWatchRecursive", ui->downloadsDirWatchRecursiveCheckBox->isChecked());
     s->set("MoveModsFromDownloadsDir", ui->downloadsDirMoveCheckBox->isChecked());
 
@@ -360,6 +371,9 @@ void LauncherPage::loadSettings()
     ui->javaDirTextBox->setText(s->get("JavaDir").toString());
     ui->localFilesDirTextBox->setText(s->get("LocalFilesDir").toString());
     ui->templateDirTextBox->setText(s->get("TemplateDir").toString());
+    const QString templatesDir = s->get("InstanceTemplatesDir").toString();
+    ui->instanceTemplatesDirTextBox->setText(templatesDir.isEmpty() ? QStringLiteral("instance_templates") : templatesDir);
+    ui->instanceTemplatesDirTextBox->setPlaceholderText(APPLICATION->templatesDirectory());
     ui->downloadsDirWatchRecursiveCheckBox->setChecked(s->get("DownloadsDirWatchRecursive").toBool());
     ui->downloadsDirMoveCheckBox->setChecked(s->get("MoveModsFromDownloadsDir").toBool());
 

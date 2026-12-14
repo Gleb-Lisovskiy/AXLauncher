@@ -39,7 +39,7 @@ class SettingsObject;
  *    - an optional free-form version label, an icon, and an optional markdown description.
  *
  *  Templates are user data rather than files on disk, so unlike the library they are kept in a
- *  small JSON document (see InstanceTemplateStore) with the copied files in a sibling directory. */
+ *  small JSON document (see InstanceTemplateStore) with the copied files in directories beside it. */
 struct InstanceTemplate {
     /** One entry of the instance's component list, e.g. net.minecraft / 1.20.1. */
     struct Component {
@@ -135,7 +135,7 @@ struct InstanceTemplate {
  *  is no chance of it drifting from reality the way a hand-edited manifest would; a file that
  *  cannot be parsed is reported and otherwise treated as empty rather than being overwritten.
  *
- *  The payloads a template carries are kept in a directory next to the file, named after the
+ *  The payloads a template carries are kept in a directory beside the file, named after the
  *  template's identifier, so removing a template removes its files too. */
 class InstanceTemplateStore {
    public:

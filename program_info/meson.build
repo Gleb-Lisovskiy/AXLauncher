@@ -72,5 +72,8 @@ if scdoc.found()
     output: 'prismlauncher.6',
     command: [find_program('sh'), '-c', 'scdoc < "@INPUT@" > "@OUTPUT@"'],
     build_by_default: true,
+    install: true,
+    install_dir: get_option('mandir') / 'man6',
+    install_tag: 'runtime',
   )
 endif

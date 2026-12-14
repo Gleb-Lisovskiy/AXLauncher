@@ -4,6 +4,7 @@
 
 #include <QDebug>
 #include <QIcon>
+#include <QListView>
 #include <QPainter>
 #include "Common.h"
 
@@ -25,6 +26,51 @@ void ProjectItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
     auto rect = opt.rect;
 
     bool windows = style->objectName().startsWith("windows");
+
+    if (opt.decorationPosition == QStyleOptionViewItem::Top) {
+        if (!windows)
+            style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, opt.widget);
+
+        if (isSelected) {
+            if (windows)
+                painter->fillRect(rect, opt.palette.highlight());
+            painter->setPen(opt.palette.highlightedText().color());
+        }
+
+        const int margin = 4;
+        if (opt.features & QStyleOptionViewItem::HasCheckIndicator) {
+            QStyleOptionViewItem checkboxOpt = makeCheckboxStyleOption(opt, style);
+            checkboxOpt.rect.moveTopLeft(QPoint(rect.x() + 2, rect.y() + 2));
+            style->drawPrimitive(QStyle::PE_IndicatorItemViewItemCheck, &checkboxOpt, painter, opt.widget);
+        }
+
+        if (!isSelected && !isChecked && isInstalled) {
+            painter->setOpacity(0.4);
+        }
+
+        const int iconSide = qMin(opt.decorationSize.width(), rect.width() - 2 * margin);
+        const int iconY = rect.y() + margin;
+        const int iconX = rect.x() + (rect.width() - iconSide) / 2;
+        if (!opt.icon.isNull() && iconSide > 0) {
+            opt.icon.paint(painter, iconX, iconY, iconSide, iconSide);
+        }
+
+        auto title = index.data(UserDataTypes::TITLE).toString();
+        if (isInstalled)
+            title = tr("%1 [installed]").arg(title);
+        QFont font = opt.font;
+        if (isChecked)
+            font.setBold(true);
+        painter->setFont(font);
+
+        const int textTop = iconY + iconSide + 4;
+        QRect textRect(rect.x() + margin, textTop, rect.width() - 2 * margin,
+                       qMax(0, rect.bottom() - textTop - margin + 1));
+        painter->drawText(textRect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, title);
+
+        painter->restore();
+        return;
+    }
 
     if (!windows)
         style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, opt.widget);
@@ -183,6 +229,24 @@ bool ProjectItemDelegate::editorEvent(QEvent* event,
     return true;
 }
 
+QSize ProjectItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const
+{
+    QStyleOptionViewItem opt(option);
+    initStyleOption(&opt, index);
+
+    if (const auto* view = qobject_cast<const QListView*>(opt.widget)) {
+        if (view->viewMode() == QListView::IconMode) {
+            const auto grid = view->gridSize();
+            if (grid.isValid())
+                return grid;
+            const int w = qMax(100, opt.decorationSize.width() + 12);
+            const int h = opt.decorationSize.height() + opt.fontMetrics.height() * 3 + 20;
+            return { w, h };
+        }
+    }
+    return QStyledItemDelegate::sizeHint(opt, index);
+}
+
 QStyleOptionViewItem ProjectItemDelegate::makeCheckboxStyleOption(const QStyleOptionViewItem& opt, const QStyle* style) const
 {
     QStyleOptionViewItem checkboxOpt = opt;
@@ -195,10 +259,14 @@ QStyleOptionViewItem ProjectItemDelegate::makeCheckboxStyleOption(const QStyleOp
         checkboxOpt.state |= QStyle::State_Off;
 
     QRect checkboxRect = style->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &checkboxOpt, opt.widget);
-    // 5px is the typical top margin for image
-    // we don't want the checkboxes to be all over the place :)
-    checkboxOpt.rect = QRect(opt.rect.x() + 5, opt.rect.y() + (opt.rect.height() / 2 - checkboxRect.height() / 2), checkboxRect.width(),
-                             checkboxRect.height());
+    if (opt.decorationPosition == QStyleOptionViewItem::Top) {
+        checkboxOpt.rect = QRect(opt.rect.x() + 4, opt.rect.y() + 4, checkboxRect.width(), checkboxRect.height());
+    } else {
+        // 5px is the typical top margin for image
+        // we don't want the checkboxes to be all over the place :)
+        checkboxOpt.rect = QRect(opt.rect.x() + 5, opt.rect.y() + (opt.rect.height() / 2 - checkboxRect.height() / 2), checkboxRect.width(),
+                                 checkboxRect.height());
+    }
 
     return checkboxOpt;
 }

@@ -16,6 +16,9 @@ cd "$(dirname "$0")/.."
     launcher/minecraft/mod/LibraryIndex.cpp \
     launcher/minecraft/mod/tasks/LibraryDownloadTask.cpp \
     launcher/minecraft/mod/tasks/LocalResourceCopyTask.cpp \
+    launcher/minecraft/mod/tasks/LocalResourceIconTask.cpp \
+    launcher/modplatform/RefreshMetadataTask.cpp \
+    launcher/ui/dialogs/ChooseProviderDialog.ui \
     launcher/ui/dialogs/ResourceDownloadDialog.cpp \
     launcher/ui/dialogs/EditTemplateDialog.cpp \
     launcher/ui/dialogs/EditTemplateDialog.ui \
@@ -26,12 +29,14 @@ cd "$(dirname "$0")/.."
     launcher/ui/dialogs/SaveTemplateDialog.ui \
     launcher/ui/pages/global/LauncherPage.cpp \
     launcher/ui/pages/global/LauncherPage.ui \
+    launcher/ui/pages/instance/ExternalResourcesPage.cpp \
     launcher/ui/pages/instance/ExternalResourcesPage.ui \
     launcher/ui/pages/instance/ModFolderPage.cpp \
     launcher/ui/pages/instance/ResourcePackPage.cpp \
     launcher/ui/pages/instance/ShaderPackPage.cpp \
     launcher/ui/pages/instance/TexturePackPage.cpp \
     launcher/ui/pages/modplatform/library/LocalResourcePage.h \
+    launcher/ui/pages/modplatform/library/LocalResourcePage.cpp \
     launcher/ui/pages/modplatform/ModModel.cpp \
     launcher/ui/pages/modplatform/ResourceModel.cpp \
     launcher/ui/pages/modplatform/ResourcePackPage.h \

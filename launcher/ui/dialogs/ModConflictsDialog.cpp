@@ -4,7 +4,10 @@
 
 #include "ModConflictsDialog.h"
 
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QIcon>
+#include <QTimer>
 #include <QTreeWidgetItem>
 
 #include "minecraft/MinecraftInstance.h"
@@ -19,6 +22,7 @@ ModConflictsDialog::ModConflictsDialog(MinecraftInstance* instance, ModFolderMod
     ui->setupUi(this);
 
     connect(ui->rescanButton, &QPushButton::clicked, this, &ModConflictsDialog::rescan);
+    connect(ui->copyButton, &QPushButton::clicked, this, &ModConflictsDialog::copyReport);
 
     rescan();
 }
@@ -35,6 +39,9 @@ QString ModConflictsDialog::describe(const ModProblem& problem)
             return tr("\"%1\" needs the mod \"%2\", which is not installed.").arg(problem.modName, problem.other);
         case ModProblem::Kind::DisabledDependency:
             return tr("\"%1\" needs the mod \"%2\", which is switched off.").arg(problem.modName, problem.other);
+        case ModProblem::Kind::WrongDependencyVersion:
+            return tr("\"%1\" needs the mod \"%2\" %3, but version %4 is installed.")
+                .arg(problem.modName, problem.other, problem.note, problem.installedVersion);
         case ModProblem::Kind::DuplicateModId:
             return tr("More than one switched-on mod claims the id \"%1\": %2").arg(problem.modId, problem.note);
         case ModProblem::Kind::Incompatible:
@@ -45,6 +52,43 @@ QString ModConflictsDialog::describe(const ModProblem& problem)
             return tr("\"%1\" is marked for Minecraft %2, not for %3.").arg(problem.modName, problem.note, problem.other);
     }
     return {};
+}
+
+QString ModConflictsDialog::report() const
+{
+    QStringList lines;
+    lines << tr("Mod conflicts for \"%1\"").arg(m_instance->name());
+
+    QStringList context;
+    if (auto* profile = m_instance->getPackProfile()) {
+        const auto gameVersion = profile->getComponentVersion("net.minecraft");
+        if (!gameVersion.isEmpty())
+            context << tr("Minecraft %1").arg(gameVersion);
+        if (auto loaders = profile->getSupportedModLoaders())
+            context << ModConflicts::loaderNames(*loaders).join(", ");
+    }
+    if (!context.isEmpty())
+        lines << context.join(" · ");
+
+    lines << ui->summaryLabel->text();
+    lines << QString();
+
+    for (const auto& problem : m_problems) {
+        const auto severity = problem.severity == ModProblem::Severity::Error ? tr("Error") : tr("Warning");
+        lines << QString("[%1] %2 (%3)").arg(severity, problem.modName, problem.fileName);
+        lines << QString("    ") + describe(problem);
+    }
+
+    return lines.join('\n');
+}
+
+void ModConflictsDialog::copyReport()
+{
+    QGuiApplication::clipboard()->setText(report());
+
+    // Say that it worked without adding another label to the dialog, then put the button back.
+    ui->copyButton->setText(tr("Copied"));
+    QTimer::singleShot(1500, this, [this] { ui->copyButton->setText(tr("Copy Report")); });
 }
 
 void ModConflictsDialog::rescan()
@@ -64,6 +108,7 @@ void ModConflictsDialog::rescan()
         context.loaders = ModConflicts::loaderNames(*loaders);
 
     const auto problems = ModConflicts::scan(records, context);
+    m_problems = problems;
 
     ui->problemTree->clear();
     for (const auto& problem : problems) {

@@ -45,6 +45,7 @@
 #include "MTPixmapCache.h"
 #include "Resource.h"
 #include "Version.h"
+#include "archive/ArchiveReader.h"
 #include "minecraft/mod/ModDetails.h"
 #include "minecraft/mod/tasks/LocalModParseTask.h"
 #include "modplatform/ModIndex.h"
@@ -221,6 +222,39 @@ auto Mod::loaders() const -> QString
     return {};
 }
 
+auto Mod::loaderNames() const -> QStringList
+{
+    QStringList result;
+
+    for (const auto& loader : details().local_loaders) {
+        const auto name = loader.trimmed().toLower();
+        if (!name.isEmpty()) {
+            result.append(name);
+        }
+    }
+
+    if (const auto modMetadata = metadata()) {
+        for (auto loader : ModPlatform::modLoaderTypesToList(modMetadata->loaders)) {
+            const auto name = ModPlatform::getModLoaderAsString(loader);
+            if (!name.isEmpty()) {
+                result.append(name);
+            }
+        }
+    }
+
+    // Some jars only tell their loader through a single parsed metadata entry rather than the
+    // archive markers that fill local_loaders.
+    if (result.isEmpty() && details().loader != ModPlatform::ModLoaderType::None) {
+        const auto name = ModPlatform::getModLoaderAsString(details().loader);
+        if (!name.isEmpty()) {
+            result.append(name);
+        }
+    }
+
+    result.removeDuplicates();
+    return result;
+}
+
 auto Mod::side() const -> QString
 {
     if (metadata()) {
@@ -305,6 +339,32 @@ QPixmap Mod::setIcon(const QImage& newImage) const
     return pixmap;
 }
 
+bool Mod::hasEmbeddedIcon() const
+{
+    if (iconPath().isEmpty() || type() != ResourceType::ZIPFILE)
+        return false;
+
+    MMCZip::ArchiveReader zip(fileinfo().filePath());
+    if (!zip.collectFiles())
+        return false;
+    return zip.exists(iconPath());
+}
+
+QString Mod::platformIconPath() const
+{
+    auto metadata = this->metadata();
+    if (!metadata)
+        return {};
+
+    auto slug = metadata->slug;
+    if (slug.endsWith(".pw.toml"))
+        slug.chop(8);
+    if (slug.isEmpty())
+        return {};
+
+    return QDir(QDir(fileinfo().absolutePath()).filePath(".index")).filePath(slug + ".png");
+}
+
 QPixmap Mod::icon(QSize size, Qt::AspectRatioMode mode) const
 {
     auto pixmapTransform = [&size, &mode](QPixmap pixmap) {
@@ -319,8 +379,14 @@ QPixmap Mod::icon(QSize size, Qt::AspectRatioMode mode) const
         return pixmapTransform(cachedImage);
     }
 
-    // No valid image we can get
-    if ((!m_packImageCacheKey.wasEverUsed && m_packImageCacheKey.wasReadAttempt) || iconPath().isEmpty()) {
+    // A mod downloaded from a platform may have no icon in its jar at all. Its project page still
+    // shows a logo, and the download task saved that logo next to the metadata for this case.
+    const auto platformIcon = platformIconPath();
+    const bool hasPlatformIcon = !platformIcon.isEmpty() && QFileInfo::exists(platformIcon);
+
+    // No valid image we can get. A failed attempt is final only while there is no platform logo to
+    // try either, so a logo downloaded later (for example by a metadata refresh) is picked up.
+    if (!m_packImageCacheKey.wasEverUsed && m_packImageCacheKey.wasReadAttempt && !iconPath().isEmpty() && !hasPlatformIcon) {
         return {};
     }
 
@@ -330,9 +396,18 @@ QPixmap Mod::icon(QSize size, Qt::AspectRatioMode mode) const
     }
     // Image got evicted from the cache or an attempt to load it has not been made. load it and retry.
     m_packImageCacheKey.wasReadAttempt = true;
-    if (ModUtils::loadIconFile(*this, &cachedImage)) {
+    if (!iconPath().isEmpty() && ModUtils::loadIconFile(*this, &cachedImage)) {
         return pixmapTransform(cachedImage);
     }
+
+    if (hasPlatformIcon) {
+        QImage image(platformIcon);
+        if (!image.isNull()) {
+            return pixmapTransform(setIcon(image));
+        }
+        qWarning() << "Mod" << name() << "has an unreadable platform icon at" << platformIcon;
+    }
+
     // Image failed to load
     return {};
 }

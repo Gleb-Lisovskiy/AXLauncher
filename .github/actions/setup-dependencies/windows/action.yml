@@ -18,9 +18,11 @@ runs:
   using: composite
 
   steps:
-    # NOTE: Installed on MinGW as well for SignTool
+    # NOTE: The MinGW job intentionally stays out of the VS shell: it puts
+    # MSVC's cl/link on PATH, which makes Meson pick the wrong toolchain.
+    # Signing (the only thing that needs SignTool) is skipped without secrets.
     - name: Enter VS Developer shell
-      if: ${{ runner.os == 'Windows' }}
+      if: ${{ runner.os == 'Windows' && inputs.msystem == '' }}
       uses: ilammy/msvc-dev-cmd@v1
       with:
         arch: ${{ inputs.vcvars-arch }}
@@ -38,13 +40,20 @@ runs:
       shell: pwsh
       run: |
         $triplet = if ("${{ inputs.vcvars-arch }}" -eq "arm64") { "arm64-windows" } else { "x64-windows" }
-        vcpkg install cmark libarchive libqrencode tomlplusplus zlib --triplet $triplet
+        vcpkg install cmark libarchive libqrencode tomlplusplus zlib pkgconf --triplet $triplet
 
         $prefix = "$env:VCPKG_INSTALLATION_ROOT\installed\$triplet"
         "CMAKE_PREFIX_PATH=$prefix" | Out-File -Append $env:GITHUB_ENV
         "PKG_CONFIG_PATH=$prefix\lib\pkgconfig" | Out-File -Append $env:GITHUB_ENV
 
+        # vcpkg ships pkgconf as a tool port; Meson looks it up via PKG_CONFIG.
+        $pkgconf = Get-ChildItem $prefix -Recurse -Filter pkgconf.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($pkgconf) {
+          "PKG_CONFIG=$($pkgconf.FullName)" | Out-File -Append $env:GITHUB_ENV
+        }
+
     - name: Setup MSYS2 (MinGW)
+      id: msys2
       if: ${{ inputs.msystem != '' }}
       uses: msys2/setup-msys2@v2
       with:
@@ -55,6 +64,7 @@ runs:
         pacboy: >-
           toolchain:p
           ccache:p
+          cmake:p
           meson:p
           ninja:p
           cmark:p
@@ -62,6 +72,16 @@ runs:
           qrencode:p
           tomlplusplus:p
           zlib:p
+
+    # windeployqt runs outside the MSYS2 shell, so expose the location to
+    # later pwsh steps that need the CLANG64 runtime DLLs on PATH.
+    - name: Export MSYS2 location (MinGW)
+      if: ${{ inputs.msystem != '' }}
+      shell: pwsh
+      env:
+        MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+      run: |
+        "MSYS2_LOCATION=$env:MSYS2_LOCATION" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
     - name: List pacman packages (MinGW)
       if: ${{ inputs.msystem != '' }}
