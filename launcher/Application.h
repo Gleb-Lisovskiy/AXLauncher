@@ -126,6 +126,9 @@ class Application : public QApplication {
     /** The user's saved instance templates, created on first use. */
     InstanceTemplateStore* templates() const;
 
+    /** Absolute folder the Templates tab keeps its templates file and payloads in. */
+    QString templatesDirectory() const;
+
     static QIcon logo();
 
     ThemeManager* themeManager() { return m_themeManager.get(); }
@@ -212,9 +215,7 @@ class Application : public QApplication {
 
     void oauthReplyRecieved(QVariantMap);
 
-#ifdef Q_OS_MACOS
     void clickedOnDock();
-#endif
 
    public slots:
     bool launch(MinecraftInstance* instance,

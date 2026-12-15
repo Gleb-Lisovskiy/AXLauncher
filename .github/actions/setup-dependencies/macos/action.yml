@@ -17,6 +17,11 @@ runs:
         brew update
         brew install ninja pkg-config cmark libarchive qrencode tomlplusplus temurin@17
 
+        # libarchive is keg-only on Homebrew; expose its pkg-config metadata.
+        if [ -d "$(brew --prefix libarchive)/lib/pkgconfig" ]; then
+          echo "PKG_CONFIG_PATH=$(brew --prefix libarchive)/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
+        fi
+
     - name: Set JAVA_HOME
       shell: bash
       run: |

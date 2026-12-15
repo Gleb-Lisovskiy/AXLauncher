@@ -70,7 +70,9 @@ runs:
 
         GPG_PRIVATE_KEY: ${{ inputs.gpg-private-key }}
       run: |
-        meson install -C "$BUILD_DIR" --destdir "$INSTALL_APPIMAGE_DIR" --no-rebuild
+        # Meson resolves a relative --destdir against the build directory, so
+        # pass an absolute one to install into the workspace directory below.
+        meson install -C "$BUILD_DIR" --destdir "$PWD/$INSTALL_APPIMAGE_DIR" --no-rebuild
 
         if [ '${{ inputs.gpg-private-key-id }}' != '' ]; then
           echo "$GPG_PRIVATE_KEY" > privkey.asc
@@ -120,7 +122,7 @@ runs:
 
         INSTALL_PORTABLE_DIR: install-portable
       run: |
-        meson install -C "$BUILD_DIR" --destdir "$INSTALL_PORTABLE_DIR" --no-rebuild
+        meson install -C "$BUILD_DIR" --destdir "$PWD/$INSTALL_PORTABLE_DIR" --no-rebuild
         # portable.txt enables portable mode and is intentionally not part of
         # a regular system-wide install.
         cp program_info/portable.txt "$INSTALL_PORTABLE_DIR/portable.txt"

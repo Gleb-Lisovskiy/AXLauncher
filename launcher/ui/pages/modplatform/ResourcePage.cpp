@@ -54,8 +54,6 @@
 #include "Json.h"
 #include "minecraft/MinecraftInstance.h"
 #include "minecraft/PackProfile.h"
-#include "minecraft/mod/tasks/LibraryDownloadTask.h"
-#include "ui/dialogs/ProgressDialog.h"
 #include "ui/dialogs/ResourceDownloadDialog.h"
 #include "ui/pages/modplatform/ResourceModel.h"
 #include "ui/widgets/ProjectItem.h"
@@ -121,16 +119,40 @@ ResourcePage::ResourcePage(ResourceDownloadDialog* parent,
     m_ui->packView->installEventFilter(this);
     m_ui->packView->viewport()->installEventFilter(this);
 
+    connect(m_ui->viewModeButton, &QPushButton::toggled, this, [this](bool grid) {
+        if (grid) {
+            m_ui->packView->setViewMode(QListView::IconMode);
+            m_ui->packView->setMovement(QListView::Static);
+            m_ui->packView->setResizeMode(QListView::Adjust);
+            m_ui->packView->setWrapping(true);
+            m_ui->packView->setSpacing(6);
+            m_ui->packView->setUniformItemSizes(false);
+            m_ui->packView->setFlow(QListView::LeftToRight);
+            m_ui->packView->setWordWrap(true);
+            m_ui->packView->setIconSize(QSize(64, 64));
+            m_ui->packView->setGridSize(QSize(110, 155));
+            m_ui->viewModeButton->setText(tr("Grid"));
+        } else {
+            m_ui->packView->setViewMode(QListView::ListMode);
+            m_ui->packView->setMovement(QListView::Static);
+            m_ui->packView->setResizeMode(QListView::Fixed);
+            m_ui->packView->setWrapping(false);
+            m_ui->packView->setSpacing(0);
+            m_ui->packView->setUniformItemSizes(false);
+            m_ui->packView->setFlow(QListView::TopToBottom);
+            m_ui->packView->setWordWrap(false);
+            m_ui->packView->setIconSize(QSize(48, 48));
+            m_ui->packView->setGridSize(QSize());
+            m_ui->viewModeButton->setText(tr("List"));
+        }
+        m_ui->packView->doItemsLayout();
+        m_ui->packView->reset();
+    });
+
     connect(m_ui->packDescription, &QTextBrowser::anchorClicked, this, &ResourcePage::openUrl);
 
     connect(m_ui->packView, &QAbstractItemView::doubleClicked, this, &ResourcePage::onResourceToggle);
     connect(delegate, &ProjectItemDelegate::checkboxClicked, this, &ResourcePage::onResourceToggle);
-
-    // The library button belongs to the page as a whole, not only to the single-project view that
-    // openProject() builds, so it is wired here and works while browsing too. Visibility is decided
-    // in openedImpl(), once the concrete page is constructed and supportsLibrary() is meaningful.
-    connect(m_ui->addToLibraryButton, &QPushButton::clicked, this, &ResourcePage::onAddToLibrary);
-    connect(m_ui->versionSelectionBox, &QComboBox::currentIndexChanged, this, [this](int index) { updateAddToLibraryButton(index); });
 }
 
 ResourcePage::~ResourcePage()
@@ -142,6 +164,8 @@ ResourcePage::~ResourcePage()
 void ResourcePage::retranslate()
 {
     m_ui->retranslateUi(this);
+    // The button names the mode that is showing, so put the right one back after the form resets it.
+    m_ui->viewModeButton->setText(m_ui->viewModeButton->isChecked() ? tr("Grid") : tr("List"));
 }
 
 void ResourcePage::openedImpl()
@@ -150,11 +174,6 @@ void ResourcePage::openedImpl()
         m_ui->resourceFilterButton->setVisible(false);
         m_ui->filterWidget->hide();
     }
-
-    // Pages whose resources have no library equivalent - data packs, for instance - have nothing to
-    // save, so they hide the button. This is asked here rather than in the constructor because
-    // supportsLibrary() is virtual and the concrete page is only complete by the time it opens.
-    m_ui->addToLibraryButton->setVisible(supportsLibrary());
 
     //: String in the search bar of the mod downloading dialog
     m_ui->searchEdit->setPlaceholderText(tr("Search for %1...").arg(resourcesString()));
@@ -471,10 +490,6 @@ void ResourcePage::versionListUpdated(const QModelIndex& index)
         m_enableQueue.remove(index.row());
         onResourceToggle(index);
     }
-
-    // The combo was just repopulated, so its current index changed without emitting a signal;
-    // reflect that in the library button too.
-    updateAddToLibraryButton(m_ui->versionSelectionBox->currentIndex());
 }
 
 void ResourcePage::onSelectionChanged(QModelIndex curr, [[maybe_unused]] QModelIndex prev)
@@ -656,60 +671,6 @@ void ResourcePage::offerManualDownload(ModPlatform::IndexedPack::Ptr pack)
     }
 
     QDesktopServices::openUrl(QUrl(pack->websiteUrl));
-}
-
-void ResourcePage::updateAddToLibraryButton(int comboIndex)
-{
-    const int versionIndex = m_ui->versionSelectionBox->itemData(comboIndex).toInt();
-    const auto pack = getCurrentPack();
-
-    bool usable = versionIndex >= 0 && pack && versionIndex < pack->versions.size();
-    if (usable) {
-        // A version with no download URL cannot be fetched; the "open the project page" path is
-        // separate and stays available through the selection button.
-        usable = !pack->versions[versionIndex].downloadUrl.isEmpty();
-    }
-    m_ui->addToLibraryButton->setEnabled(usable);
-}
-
-void ResourcePage::onAddToLibrary()
-{
-    const int versionIndex = m_ui->versionSelectionBox->itemData(m_ui->versionSelectionBox->currentIndex()).toInt();
-    const auto pack = getCurrentPack();
-    if (!pack || versionIndex < 0 || versionIndex >= pack->versions.size()) {
-        return;
-    }
-
-    const auto& version = pack->versions[versionIndex];
-    if (version.downloadUrl.isEmpty()) {
-        offerManualDownload(pack);
-        return;
-    }
-
-    LibraryIndex::Entry entry;
-    entry.type = libraryType();
-    entry.details.mod_id = pack->slug;
-    entry.details.name = pack->name;
-    entry.details.version = version.version;
-    entry.details.mcversion = version.mcVersion.join(", ");
-    entry.details.description = pack->description;
-    entry.details.homeurl = pack->websiteUrl;
-    entry.origin.provider = pack->provider;
-    entry.origin.projectId = pack->addonId.toString();
-    entry.origin.fileId = version.fileId.toString();
-
-    // LibraryIndex::add files the payload by file name; give it one now so the entry gets the same
-    // name whether it was added from here or from a file on disk.
-    if (!version.fileName.isEmpty()) {
-        entry.file = QString("%1/%2").arg(LibraryIndex::typeDirName(entry.type), version.fileName);
-    }
-
-    auto* library = APPLICATION->library();
-
-    auto* task = new LibraryDownloadTask(QUrl(version.downloadUrl), entry, library, this);
-    ProgressDialog dialog(this);
-    dialog.showSkipButton(tr("Abort"));
-    dialog.execWithTask(task);
 }
 
 bool ResourcePage::confirmIncompatibleVersion(ModPlatform::IndexedPack::Ptr pack)

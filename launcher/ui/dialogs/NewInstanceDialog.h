@@ -119,4 +119,11 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
     bool m_nameFieldEditedByUser = false;
 
     QString m_searchTerm;
+
+    /** The template directory exists and the "Use instance template" checkbox can be used. */
+    bool m_templateDirAvailable = false;
+    /** What the checkbox was set to before the Templates tab took it over. */
+    bool m_copyTemplateDirPreference = false;
+    /** The checkbox's own tooltip, restored when leaving the Templates tab. */
+    QString m_copyTemplateDirToolTip;
 };

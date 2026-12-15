@@ -84,6 +84,18 @@ runs:
         cache: ${{ inputs.build-type == 'Debug' }}
         arch: ${{ inputs.msystem != '' && 'win64_llvm_mingw' || '' }}
 
+    - name: Fix Qt pkg-config prefixes
+      if: ${{ runner.os == 'Linux' }}
+      shell: bash
+      run: |
+        # Official Qt 6 Linux packages (at least the ARM64 ones) record their
+        # build-time prefix in the .pc files, so Meson derives nonexistent
+        # include and tool paths from them. Point them at the real prefix.
+        pcdir="$QT_ROOT_DIR/lib/pkgconfig"
+        if [ -d "$pcdir" ] && grep -rq '/home/qt/work/install' "$pcdir"; then
+          grep -rl '/home/qt/work/install' "$pcdir" | xargs sed -i "s#/home/qt/work/install#$QT_ROOT_DIR#g"
+        fi
+
     - name: Set Qt6_DIR
       shell: bash
       run: |

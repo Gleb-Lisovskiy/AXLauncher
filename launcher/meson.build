@@ -138,6 +138,7 @@ launcher_sources = files(
   'minecraft/mod/tasks/LocalDataPackParseTask.cpp',
   'minecraft/mod/tasks/LocalModParseTask.cpp',
   'minecraft/mod/tasks/LocalResourceCopyTask.cpp',
+  'minecraft/mod/tasks/LocalResourceIconTask.cpp',
   'minecraft/mod/tasks/LocalResourceParse.cpp',
   'minecraft/mod/tasks/LocalResourceUpdateTask.cpp',
   'minecraft/mod/tasks/LocalShaderPackParseTask.cpp',
@@ -153,6 +154,7 @@ launcher_sources = files(
   'minecraft/update/LibrariesTask.cpp',
   'modplatform/EnsureMetadataTask.cpp',
   'modplatform/ModIndex.cpp',
+  'modplatform/RefreshMetadataTask.cpp',
   'modplatform/ResourceAPI.cpp',
   'modplatform/ResourceType.cpp',
   'modplatform/atlauncher/ATLPackIndex.cpp',
@@ -379,6 +381,7 @@ endif
 if is_macos
   launcher_sources += files(
     'macsandbox/SecurityBookmarkFileAccess.mm',
+    'ui/themes/ThemeManager.mm',
   )
 endif
 
@@ -469,6 +472,7 @@ launcher_moc_headers = files(
   'minecraft/mod/tasks/LocalDataPackParseTask.h',
   'minecraft/mod/tasks/LocalModParseTask.h',
   'minecraft/mod/tasks/LocalResourceCopyTask.h',
+  'minecraft/mod/tasks/LocalResourceIconTask.h',
   'minecraft/mod/tasks/LocalResourceUpdateTask.h',
   'minecraft/mod/tasks/LocalShaderPackParseTask.h',
   'minecraft/mod/tasks/LocalTexturePackParseTask.h',
@@ -481,6 +485,7 @@ launcher_moc_headers = files(
   'minecraft/update/LibrariesTask.h',
   'modplatform/CheckUpdateTask.h',
   'modplatform/EnsureMetadataTask.h',
+  'modplatform/RefreshMetadataTask.h',
   'modplatform/atlauncher/ATLPackInstallTask.h',
   'modplatform/flame/FileResolvingTask.h',
   'modplatform/flame/FlameCheckUpdate.h',
@@ -798,6 +803,11 @@ if is_macos
   launcher_deps += macos_frameworks
 endif
 
+if is_windows
+  # HardwareInfo.cpp queries DXGI adapters directly.
+  launcher_deps += cpp.find_library('dxgi', required: true)
+endif
+
 launcher_compile_args = ['-DLAUNCHER_APPLICATION']
 
 if gamemode_enabled
@@ -885,6 +895,12 @@ launcher_logic_dep = declare_dependency(
 # Auxiliary executables
 # ---------------------------------------------------------------------------
 
+msvc_main_entry_args = []
+if is_windows and cpp.get_id() == 'msvc'
+  # These executables also define main() while using the Windows subsystem.
+  msvc_main_entry_args += '/ENTRY:mainCRTStartup'
+endif
+
 if is_windows
   windows_mod = import('windows')
 
@@ -905,6 +921,7 @@ if is_windows
     install_dir: binary_install_dir,
     install_rpath: launcher_install_rpath,
     install_tag: 'runtime',
+    link_args: msvc_main_entry_args,
     win_subsystem: 'windows',
   )
 endif
@@ -938,6 +955,7 @@ if build_updater and not is_macos
     install_dir: binary_install_dir,
     install_rpath: launcher_install_rpath,
     install_tag: 'runtime',
+    link_args: msvc_main_entry_args,
     win_subsystem: 'windows',
   )
 endif

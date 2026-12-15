@@ -12,7 +12,7 @@ runs:
         sudo apt-get -y install \
           dpkg-dev \
           ninja-build pkg-config scdoc \
-          libcmark-dev libarchive-dev libqrencode-dev libtomlplusplus-dev \
+          cmark libcmark-dev libarchive-dev libqrencode-dev libtomlplusplus-dev \
           zlib1g-dev libssl-dev libxcb-cursor-dev \
           gamemode-dev
 

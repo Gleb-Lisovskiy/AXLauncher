@@ -711,6 +711,10 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("SkinsDir", "skins");
         m_settings->registerSetting("JavaDir", "java");
         m_settings->registerSetting("TemplateDir", "instance-template");
+        // Where the Templates tab of the New Instance dialog keeps its templates. Like the other
+        // folder settings, a relative name is resolved against the data root and an absolute path
+        // is used as it is.
+        m_settings->registerSetting("InstanceTemplatesDir", "instance_templates");
         // Where the user's own collection of mods and resource packs lives. Relative to the data
         // root, like the other launcher-managed folders, but an absolute path works just as well.
         m_settings->registerSetting("LocalFilesDir", "localfiles");
@@ -724,6 +728,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("SkinsDirBookmark", "");
         m_settings->registerSetting("JavaDirBookmark", "");
         m_settings->registerSetting("TemplateDirBookmark", "");
+        m_settings->registerSetting("InstanceTemplatesDirBookmark", "");
 #endif
 
         // Editors
@@ -986,6 +991,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->get("SkinsDir");
         m_settings->get("JavaDir");
         m_settings->get("TemplateDir");
+        m_settings->get("InstanceTemplatesDir");
     }
 #endif
 
@@ -1346,10 +1352,35 @@ LibraryIndex* Application::library() const
     return m_library.get();
 }
 
+QString Application::templatesDirectory() const
+{
+    QString configured = settings()->get("InstanceTemplatesDir").toString();
+    if (configured.isEmpty())
+        configured = QStringLiteral("instance_templates");
+    if (QDir::isAbsolutePath(configured))
+        return QDir::cleanPath(configured);
+    return FS::PathCombine(dataRoot(), configured);
+}
+
 InstanceTemplateStore* Application::templates() const
 {
-    if (!m_templates) {
-        m_templates = std::make_unique<InstanceTemplateStore>(FS::PathCombine(dataRoot(), "instance_templates.json"));
+    // The setting can be changed while the launcher is running, so the store is rebuilt when it
+    // points somewhere else. Reloading is safe: every write is committed as it happens.
+    const QString directory = templatesDirectory();
+    const QString filePath = FS::PathCombine(directory, "instance_templates.json");
+
+    // Earlier builds kept the templates file next to the payload folder: <data>/instance_templates
+    // held the files and <data>/instance_templates.json held the list. When the configured folder
+    // is such an instance_templates folder, move the file in once so saved templates survive. This
+    // also works when the setting points at another data folder's instance_templates.
+    if (!QFileInfo::exists(filePath) && QDir(directory).dirName() == QStringLiteral("instance_templates")) {
+        const QString legacyFile = FS::PathCombine(QFileInfo(directory).absolutePath(), "instance_templates.json");
+        if (QFileInfo::exists(legacyFile) && !FS::move(legacyFile, filePath))
+            qWarning() << "Could not move the templates file into" << directory;
+    }
+
+    if (!m_templates || m_templates->filePath() != filePath) {
+        m_templates = std::make_unique<InstanceTemplateStore>(filePath);
         QString error;
         if (!m_templates->load(&error) && !error.isEmpty())
             qWarning() << "Could not read the instance templates:" << error;

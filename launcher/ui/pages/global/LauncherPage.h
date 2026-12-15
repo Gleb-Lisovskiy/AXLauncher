@@ -77,6 +77,7 @@ class LauncherPage : public QWidget, public BasePage {
     void on_downloadsDirBrowseBtn_clicked();
     void on_javaDirBrowseBtn_clicked();
     void on_templateDirBrowseBtn_clicked();
+    void on_instanceTemplatesDirBrowseBtn_clicked();
     void on_skinsDirBrowseBtn_clicked();
     void on_localFilesDirBrowseBtn_clicked();
     void on_metadataEnableBtn_clicked();

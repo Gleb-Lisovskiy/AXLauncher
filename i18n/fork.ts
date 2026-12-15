@@ -2,6 +2,33 @@
 <!DOCTYPE TS>
 <TS version="2.1">
 <context>
+    <name>ChooseProviderDialog</name>
+    <message>
+        <source>Choose a mod provider</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip this mod</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm for all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try to automatically use other providers if the chosen one fails</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>EditTemplateDialog</name>
     <message>
         <source>Edit Template</source>
@@ -138,6 +165,76 @@
         <source>View the homepages of all selected items.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Lock Updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock the resource to prevent it from being updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock Updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock the resource to allow it to be updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filter the mod list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Context menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select %1</source>
+        <comment>Select whatever type of files the page contains. Example: &apos;Loader Mods&apos;</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>You are about to remove %n items.
+This may be permanent and they will be gone from the folder.
+
+Are you sure?</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>You are about to remove the folder &quot;%1&quot;.
+This may be permanent and it will be gone from the parent folder.
+
+Are you sure?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm Removal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>If you remove this resource while the game is running it may crash your game.
+Are you sure you want to do this?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (%1 installed, %2 enabled, %3 disabled, %4 selected)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (%1 installed, %2 enabled, %3 disabled)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>InstanceTemplateStore</name>
@@ -237,10 +334,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Auto Java Download:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Folder where Prism Launcher stores automatically downloaded Java versions. Do NOT set this to your system Java installation.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -249,19 +342,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&amp;Mods:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&amp;Downloads:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>I&amp;nstances:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&amp;Icons:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -353,10 +438,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Retry Limit:</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Concurrent Download Limit:</source>
         <translation type="unfinished"></translation>
     </message>
@@ -396,6 +477,22 @@ Granting %1 access to it via Flatseal is recommended.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Additional Instance Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This is already your primary instance directory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This directory has already been added.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Icons Folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -412,11 +509,107 @@ Granting %1 access to it via Flatseal is recommended.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Instance Template Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Templates Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Skins Folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Local Files Folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By total time &amp;played</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opens the edit instance window on double-clicking an instance instead of running the instance.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Open Edit window on instance double-click</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instance &amp;Icons:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Mods (Quick Access):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Auto Downloaded Java:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Folder that may get copied to new instances on creation, can be toggled per instance. Useful for options.txt.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instance &amp;Template:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Additional Instance Folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select the preferred release channel when checking for mod updates.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mod Update Channel:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All (Release, Beta, Alpha)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Release only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Release and Beta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instance Creation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloads required game files while creating the instance. Disable this to skip the initial download and fetch files when the instance is launched instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download game files during instance creation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Network Retry Limit:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&amp;Templates:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Folder where the Templates tab of the New Instance dialog keeps the templates you save, including the files and folders they carry. A relative folder is resolved against the launcher&apos;s data folder.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -463,6 +656,13 @@ Granting %1 access to it via Flatseal is recommended.</source>
     </message>
 </context>
 <context>
+    <name>LocalResourceIconTask</name>
+    <message>
+        <source>Resource icon</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ModConflictsDialog</name>
     <message>
         <source>Mod Conflicts</source>
@@ -489,6 +689,10 @@ Granting %1 access to it via Flatseal is recommended.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>&quot;%1&quot; needs the mod &quot;%2&quot; %3, but version %4 is installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>More than one switched-on mod claims the id &quot;%1&quot;: %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -505,6 +709,26 @@ Granting %1 access to it via Flatseal is recommended.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Mod conflicts for &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minecraft %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Enabled mods: %1. Nothing looks wrong.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -514,6 +738,10 @@ Granting %1 access to it via Flatseal is recommended.</source>
     </message>
     <message>
         <source>The mods are still being read, so there may be more to come in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy Report</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -536,6 +764,26 @@ Granting %1 access to it via Flatseal is recommended.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Check for Updates (Release only)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check for Updates (Release and Beta)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check for Updates (Release, Beta and Alpha)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update Metadata</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Look up the selected mods on a mod platform and store their metadata.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Change a mod&apos;s version.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -545,6 +793,30 @@ Granting %1 access to it via Flatseal is recommended.</source>
     </message>
     <message>
         <source>Export mod&apos;s metadata to text.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enabled only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disabled only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loaders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear filters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -566,23 +838,15 @@ Do you want to disable them?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The following mods depend on the mod(s) you want to remove:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Error</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Aborted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Download stopped by user.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Warnings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Abort</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -597,10 +861,6 @@ Do you want to disable them?</source>
         <source>Updating mods while the game is running may cause mod duplication and game crashes.
 The old files may not be deleted as they are in use.
 Are you sure you want to do this?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The mod updater was aborted!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -620,12 +880,46 @@ Are you sure you want to do this?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Choose where to look for metadata for every mod in the folder. If a mod is not found in the chosen platform, the other one can be tried automatically.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose where to look for metadata for the selected mods. If a mod is not found in the chosen platform, the other one can be tried automatically.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating metadata...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metadata update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metadata updated.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not find metadata for the selected mods:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Confirm Removal</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>You are about to remove the metadata for %1 mods.
 Are you sure?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Confirm Change Version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changing version of mods while the game is running may cause mod duplication and game crashes.
+The old files may not be deleted as they are in use.
+Are you sure you want to do this?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -648,6 +942,18 @@ Are you sure?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Use instance template</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Template directory does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On Windows, symbolic links may require admin permission to create.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>OK</source>
         <translation type="unfinished"></translation>
     </message>
@@ -660,7 +966,23 @@ Are you sure?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Directory unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The instance directory &quot;%1&quot; is no longer accessible. Please choose another location.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>New Instance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Templates tab already copies the selected template.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -682,32 +1004,19 @@ Are you sure?</source>
         <source>Could not copy %1 into the library</source>
         <translation type="unfinished"></translation>
     </message>
-</context>
-<context>
-    <name>ResourceDownload::LocalModPage</name>
     <message>
         <source>Local Files</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
-    <name>ResourceDownload::LocalResourcePackPage</name>
+    <name>RefreshMetadataTask</name>
     <message>
-        <source>Local Files</source>
+        <source>Updating metadata...</source>
         <translation type="unfinished"></translation>
     </message>
-</context>
-<context>
-    <name>ResourceDownload::LocalShaderPackPage</name>
     <message>
-        <source>Local Files</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>ResourceDownload::LocalTexturePackPage</name>
-    <message>
-        <source>Local Files</source>
+        <source>Downloading mod icons...</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -736,10 +1045,12 @@ Are you sure?</source>
         <source>Confirmation Needed</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>You have %1 selected resources.
+    <message numerus="yes">
+        <source>You have %n selected resources.
 Are you sure you want to close this dialog?</source>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Opens a new popup to review your selected %1 and confirm your selection. Shortcut: Ctrl+Return</source>
@@ -758,7 +1069,23 @@ Are you sure you want to close this dialog?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Abort</source>
+        <source>mods</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>resource packs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>texture packs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>shader packs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>data packs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -795,19 +1122,6 @@ Are you sure you want to close this dialog?</source>
     <message>
         <source>API version too old!
 Please update %1!</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>ResourceDownload::ResourcePackResourcePage</name>
-    <message>
-        <source>resource packs</source>
-        <extracomment>The plural version of &apos;resource pack&apos;</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>resource pack</source>
-        <extracomment>The singular version of &apos;resource packs&apos;</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -872,6 +1186,11 @@ Please update %1!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source> [selected]</source>
+        <comment>Mod version select</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source> - not compatible with this instance</source>
         <translation type="unfinished"></translation>
     </message>
@@ -892,6 +1211,14 @@ Please update %1!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>List</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Loading versions...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -901,10 +1228,6 @@ Please update %1!</source>
     </message>
     <message>
         <source>&apos;%1&apos; does not allow downloads from third-party launchers and no project page is known.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Abort</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -966,32 +1289,6 @@ Installing it anyway will most likely make the game or the launcher crash. Insta
     </message>
 </context>
 <context>
-    <name>ResourceDownload::ShaderPackResourcePage</name>
-    <message>
-        <source>shader packs</source>
-        <extracomment>The plural version of &apos;shader pack&apos;</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>shader pack</source>
-        <extracomment>The singular version of &apos;shader packs&apos;</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>ResourceDownload::TexturePackResourcePage</name>
-    <message>
-        <source>texture packs</source>
-        <extracomment>The plural version of &apos;texture pack&apos;</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>texture pack</source>
-        <extracomment>The singular version of &apos;texture packs&apos;</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>ResourcePackPage</name>
     <message>
         <source>Download Packs</source>
@@ -1013,20 +1310,15 @@ Installing it anyway will most likely make the game or the launcher crash. Insta
         <source>Error</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Aborted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Download stopped by user.</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>You are about to remove the metadata for %n resource packs.
+Are you sure?</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Warnings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Abort</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1041,10 +1333,6 @@ Installing it anyway will most likely make the game or the launcher crash. Insta
         <source>Updating resource packs while the game is running may cause pack duplication and game crashes.
 The old files may not be deleted as they are in use.
 Are you sure you want to do this?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The resource pack updater was aborted!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1067,11 +1355,6 @@ Are you sure you want to do this?</source>
         <source>Confirm Removal</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>You are about to remove the metadata for %1 resource packs.
-Are you sure?</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>ResourcePage</name>
@@ -1084,11 +1367,7 @@ Are you sure?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save to Local Files</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Download this version into your local files folder, where it can be installed into any instance later without downloading it again.</source>
+        <source>List</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1189,20 +1468,15 @@ Are you sure?</source>
         <source>Error</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Aborted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Download stopped by user.</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>You are about to remove the metadata for %n shader packs.
+Are you sure?</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Warnings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Abort</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1217,10 +1491,6 @@ Are you sure?</source>
         <source>Updating shader packs while the game is running may pack duplication and game crashes.
 The old files may not be deleted as they are in use.
 Are you sure you want to do this?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The shader pack updater was aborted!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1241,11 +1511,6 @@ Are you sure you want to do this?</source>
     </message>
     <message>
         <source>Confirm Removal</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>You are about to remove the metadata for %1 shader packs.
-Are you sure?</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1373,20 +1638,15 @@ Are you sure?</source>
         <source>Error</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Aborted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Download stopped by user.</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>You are about to remove the metadata for %n texture packs.
+Are you sure?</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>Warnings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Abort</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1401,10 +1661,6 @@ Are you sure?</source>
         <source>Updating texture packs while the game is running may cause pack duplication and game crashes.
 The old files may not be deleted as they are in use.
 Are you sure you want to do this?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The texture pack updater was aborted!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1425,11 +1681,6 @@ Are you sure you want to do this?</source>
     </message>
     <message>
         <source>Confirm Removal</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>You are about to remove the metadata for %1 texture packs.
-Are you sure?</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

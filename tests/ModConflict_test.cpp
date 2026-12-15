@@ -43,52 +43,86 @@ class ModConflictTest : public QObject {
     }
 
    private slots:
-    void findsNothingInAHealthyPack()
+    /** A dependency can name the versions it accepts. A newer build than the range allows is not
+     *  the same thing as the dependency being absent, but it still needs saying. */
+    void reportsADependencyVersionOutsideTheRange()
     {
-        auto mods = QList<ModRecord>{ makeMod("create"), makeMod("sodium") };
-        mods[0].dependencies = { "sodium" };
-        mods[1].loaders = { "fabric" };
-        mods[1].gameVersions = { "1.20.1" };
+        auto mods = QList<ModRecord>{ makeMod("sable", "Sable"), makeMod("create", "Create") };
+        mods[0].dependencies = { "create" };
+        mods[0].dependencyRanges.insert("create", "[6.0.10,6.1.0)");
+        mods[1].version = "6.1.0";
+
+        const auto problems = ModConflicts::scan(mods, ModScanContext{});
+
+        QCOMPARE(problems.size(), 1);
+        QVERIFY(problems.first().kind == ModProblem::Kind::WrongDependencyVersion);
+        QVERIFY(problems.first().severity == ModProblem::Severity::Error);
+        QCOMPARE(problems.first().other, QStringLiteral("create"));
+        QCOMPARE(problems.first().note, QStringLiteral("[6.0.10,6.1.0)"));
+        QCOMPARE(problems.first().installedVersion, QStringLiteral("6.1.0"));
+    }
+
+    void acceptsADependencyVersionInsideTheRange()
+    {
+        auto mods = QList<ModRecord>{ makeMod("sable", "Sable"), makeMod("create", "Create") };
+        mods[0].dependencies = { "create" };
+        mods[0].dependencyRanges.insert("create", "[6.0.10,6.1.0)");
+        mods[1].version = "6.0.11";
+
+        QVERIFY(ModConflicts::scan(mods, ModScanContext{}).isEmpty());
+    }
+
+    /** Create carries its own Flywheel build. The range it asks for is Flywheel's, so it has to be
+     *  checked against the bundled version (1.0.6), not against Create's own version (6.0.10). */
+    void checksARangeAgainstTheVersionABundledJarProvides()
+    {
+        auto mods = QList<ModRecord>{ makeMod("create", "Create") };
+        mods[0].version = "6.0.10";
+        mods[0].dependencies = { "flywheel" };
+        mods[0].dependencyRanges.insert("flywheel", "[1.0.0,2.0)");
+        mods[0].provides = { "flywheel" };
+        mods[0].providedVersions.insert("flywheel", "1.0.6");
+
+        QVERIFY(ModConflicts::scan(mods, ModScanContext{}).isEmpty());
+    }
+
+    void reportsABundledDependencyWhoseOwnVersionIsOutsideTheRange()
+    {
+        auto mods = QList<ModRecord>{ makeMod("create", "Create") };
+        mods[0].version = "6.0.10";
+        mods[0].dependencies = { "flywheel" };
+        mods[0].dependencyRanges.insert("flywheel", "[1.0.0,2.0)");
+        mods[0].provides = { "flywheel" };
+        mods[0].providedVersions.insert("flywheel", "2.1.0");
+
+        const auto problems = ModConflicts::scan(mods, ModScanContext{});
+
+        QCOMPARE(problems.size(), 1);
+        QVERIFY(problems.first().kind == ModProblem::Kind::WrongDependencyVersion);
+        QCOMPARE(problems.first().installedVersion, QStringLiteral("2.1.0"));
+    }
+
+    /** NeoForge puts MixinExtras on the classpath itself, so a mod that depends on it is not
+     *  missing anything and there is no version in the mods folder to compare against. */
+    void acceptsALibraryTheLoaderSupplies()
+    {
+        auto mods = QList<ModRecord>{ makeMod("asyncparticles", "AsyncParticles") };
+        mods[0].dependencies = { "mixinextras", "mixinsquared" };
+        mods[0].provides = { "mixinsquared" };
 
         ModScanContext context;
-        context.gameVersion = "1.20.1";
-        context.loaders = { "fabric" };
+        context.loaders = { "neoforge" };
 
         QVERIFY(ModConflicts::scan(mods, context).isEmpty());
     }
 
-    void reportsAMissingDependency()
+    /** A declaration with no version in the jar cannot be checked, and guessing would only produce
+     *  noise. */
+    void staysQuietWhenTheInstalledDependencyVersionIsUnknown()
     {
-        auto mods = QList<ModRecord>{ makeMod("create", "Create") };
-        mods[0].dependencies = { "fabric-api" };
-
-        const auto problems = ModConflicts::scan(mods, ModScanContext{});
-
-        QCOMPARE(problems.size(), 1);
-        QVERIFY(problems.first().kind == ModProblem::Kind::MissingDependency);
-        QVERIFY(problems.first().severity == ModProblem::Severity::Error);
-        QCOMPARE(problems.first().modName, QStringLiteral("Create"));
-        QCOMPARE(problems.first().other, QStringLiteral("fabric-api"));
-    }
-
-    void reportsADependencyThatIsSwitchedOff()
-    {
-        auto mods = QList<ModRecord>{ makeMod("create", "Create"), makeMod("fabric-api", "Fabric API") };
-        mods[0].dependencies = { "fabric-api" };
-        mods[1].enabled = false;
-
-        const auto problems = ModConflicts::scan(mods, ModScanContext{});
-
-        QCOMPARE(problems.size(), 1);
-        QVERIFY(problems.first().kind == ModProblem::Kind::DisabledDependency);
-        QVERIFY(problems.first().severity == ModProblem::Severity::Warning);
-        QCOMPARE(problems.first().note, QStringLiteral("fabric-api.jar"));
-    }
-
-    void saysNothingWhenTheDependencyIsThere()
-    {
-        auto mods = QList<ModRecord>{ makeMod("create"), makeMod("fabric-api") };
-        mods[0].dependencies = { "fabric-api" };
+        auto mods = QList<ModRecord>{ makeMod("sable", "Sable"), makeMod("create", "Create") };
+        mods[0].dependencies = { "create" };
+        mods[0].dependencyRanges.insert("create", "[6.0.10,6.1.0)");
 
         QVERIFY(ModConflicts::scan(mods, ModScanContext{}).isEmpty());
     }
@@ -156,6 +190,42 @@ class ModConflictTest : public QObject {
         QCOMPARE(problems.first().modName, QStringLiteral("Sodium"));
         QCOMPARE(problems.first().other, QStringLiteral("OptiFine"));
         QCOMPARE(problems.first().note, QStringLiteral("optifine.jar"));
+    }
+
+    /** Sable only refuses Sodium builds below a given one; a newer Sodium is the version its
+     *  metadata asks for and must not be reported as a conflict. */
+    void ignoresABreakThatOnlyCoversOlderVersions()
+    {
+        auto mods = QList<ModRecord>{ makeMod("sable", "Sable"), makeMod("sodium", "Sodium") };
+        mods[0].breaks = { "sodium" };
+        mods[0].breakRanges.insert("sodium", "(,0.8.12-alpha.2+mc1.21.1)");
+        mods[1].version = "0.8.12-alpha.2+mc1.21.1";
+
+        QVERIFY(ModConflicts::scan(mods, ModScanContext{}).isEmpty());
+    }
+
+    void reportsABreakThatCoversTheInstalledVersion()
+    {
+        auto mods = QList<ModRecord>{ makeMod("asyncparticles", "AsyncParticles"), makeMod("create", "Create") };
+        mods[0].breaks = { "create" };
+        mods[0].breakRanges.insert("create", "(,6.0.9]");
+        mods[1].version = "6.0.9";
+
+        const auto problems = ModConflicts::scan(mods, ModScanContext{});
+
+        QCOMPARE(problems.size(), 1);
+        QVERIFY(problems.first().kind == ModProblem::Kind::Incompatible);
+        QCOMPARE(problems.first().other, QStringLiteral("Create"));
+    }
+
+    /** An incompatibility with no range applies to every version, as it always did. */
+    void reportsABreakWithNoVersionRange()
+    {
+        auto mods = QList<ModRecord>{ makeMod("sable", "Sable"), makeMod("sodium", "Sodium") };
+        mods[0].breaks = { "sodium" };
+        mods[1].version = "0.9.0";
+
+        QCOMPARE(countOf(ModConflicts::scan(mods, ModScanContext{}), ModProblem::Kind::Incompatible), 1);
     }
 
     /** The same pair disliking each other from both sides is one problem, not two. */

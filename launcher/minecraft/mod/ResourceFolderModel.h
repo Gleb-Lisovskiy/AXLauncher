@@ -184,11 +184,20 @@ class ResourceFolderModel : public QAbstractListModel {
 
     class ProxyModel : public QSortFilterProxyModel {
        public:
+        enum class EnabledFilter : std::uint8_t { All, EnabledOnly, DisabledOnly };
+
         explicit ProxyModel(QObject* parent = nullptr) : QSortFilterProxyModel(parent) {}
+
+        void setEnabledFilter(EnabledFilter filter);
+        void setLoaderFilter(const QStringList& loaders);
 
        protected:
         bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
         bool lessThan(const QModelIndex& sourceLeft, const QModelIndex& sourceRight) const override;
+
+       private:
+        EnabledFilter m_enabledFilter = EnabledFilter::All;
+        QStringList m_loaderFilter;
     };
 
     QString instDirPath() const;

@@ -110,18 +110,27 @@ if get_option('buildtype') != 'debug'
   qt_definitions += '-DQT_NO_DEBUG'
 endif
 
-common_cpp_args = [
-  '-fstack-protector-strong',
-  '--param=ssp-buffer-size=4',
-  '-Wall',
-  '-Wextra',
-  '-Wpedantic',
-  '-Wno-unused-parameter',
-  '-Wno-missing-field-initializers',
-]
+common_cpp_args = []
+if cpp.get_id() == 'msvc'
+  # MSVC does not understand the GCC warning/stack-protector flags below.
+  # /GS is enabled by default, and warning_level already selects /W2.
+  if get_option('warning_as_error')
+    common_cpp_args += '/WX'
+  endif
+else
+  common_cpp_args = [
+    '-fstack-protector-strong',
+    '--param=ssp-buffer-size=4',
+    '-Wall',
+    '-Wextra',
+    '-Wpedantic',
+    '-Wno-unused-parameter',
+    '-Wno-missing-field-initializers',
+  ]
 
-if get_option('warning_as_error')
-  common_cpp_args += '-Werror'
+  if get_option('warning_as_error')
+    common_cpp_args += '-Werror'
+  endif
 endif
 
 add_project_arguments(common_cpp_args, language: 'cpp')
@@ -338,6 +347,10 @@ launcher_link_args = []
 if is_windows and cpp.get_id() == 'msvc'
   # We embed our own manifest through the resource file.
   launcher_link_args += '/MANIFEST:NO'
+  # The sources use main(), but Meson requests the Windows subsystem. MSVC's
+  # default entry point for that subsystem is WinMain, so select the one that
+  # calls main() explicitly (MinGW's CRT handles this itself).
+  launcher_link_args += '/ENTRY:mainCRTStartup'
 endif
 
 launcher_exe = executable(app_binary_name,
@@ -425,11 +438,7 @@ if not is_windows and not is_macos
     install_tag: 'runtime')
 endif
 
-if is_variable('program_info_manpage')
-  install_data(program_info_manpage,
-    install_dir: get_option('mandir') / 'man6',
-    install_tag: 'runtime')
-endif
+# The man page is installed by its custom_target in program_info/meson.build.
 
 # portable.txt switches the launcher to portable mode, using the executable's
 # directory as its data folder. It must only be part of portable artifacts,

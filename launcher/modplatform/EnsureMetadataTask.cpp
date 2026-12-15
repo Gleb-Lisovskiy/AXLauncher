@@ -105,7 +105,8 @@ void EnsureMetadataTask::executeTask()
         }
 
         // They already have the right metadata :o
-        if (resource->status() != ResourceStatus::NoMetadata && resource->metadata() && resource->metadata()->provider == m_provider) {
+        if (!m_forceUpdate && resource->status() != ResourceStatus::NoMetadata && resource->metadata() &&
+            resource->metadata()->provider == m_provider) {
             qDebug() << "Resource" << resource->name() << "already has metadata!";
             emitReady(resource);
             continue;
@@ -510,7 +511,13 @@ void EnsureMetadataTask::updateMetadata(ModPlatform::IndexedPack& pack, ModPlatf
         ver.fileName.chop(9);
     }
 
-    auto task = makeShared<LocalResourceUpdateTask>(m_indexDir, pack, ver, m_lockUpdate);
+    // Remember the platform logo so a caller that refreshes metadata can also refresh the icon of
+    // a mod whose jar carries none.
+    if (!pack.logoUrl.isEmpty()) {
+        m_iconUrls.insert(resource, QUrl(pack.logoUrl));
+    }
+
+    auto task = makeShared<LocalResourceUpdateTask>(m_indexDir, pack, ver, m_lockUpdate || resource->lockUpdate());
 
     connect(task.get(), &Task::finished, this, [this, &pack, resource] { updateMetadataCallback(pack, resource); });
 

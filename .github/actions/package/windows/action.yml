@@ -44,7 +44,9 @@ runs:
         BUILD_DIR: build
         INSTALL_DIR: install
       run: |
-        meson install -C "${{ env.BUILD_DIR }}" --destdir "${{ env.INSTALL_DIR }}" --no-rebuild
+        # Meson resolves a relative --destdir against the build directory, so
+        # pass an absolute one to install into the directory uploaded below.
+        meson install -C "${{ env.BUILD_DIR }}" --destdir "$(cygpath -w "$PWD/${{ env.INSTALL_DIR }}")" --no-rebuild
         mkdir -p ${{ env.INSTALL_DIR }}/jars
         cp -f ${{ env.BUILD_DIR }}/jars/*.jar ${{ env.INSTALL_DIR }}/jars/ 2>/dev/null || true
         cp -f ${{ env.BUILD_DIR }}/launcher/${{ inputs.build-type }}/jars/*.jar ${{ env.INSTALL_DIR }}/jars/ 2>/dev/null || true
@@ -58,7 +60,8 @@ runs:
         BUILD_DIR: build
         INSTALL_DIR: install
       run: |
-        meson install -C "${{ env.BUILD_DIR }}" --destdir "${{ env.INSTALL_DIR }}" --no-rebuild
+        # Absolute destdir: Meson resolves relative ones against the build dir.
+        meson install -C "${{ env.BUILD_DIR }}" --destdir "$env:GITHUB_WORKSPACE\install" --no-rebuild
 
         New-Item -ItemType Directory -Force -Path ${{ env.INSTALL_DIR }}/jars | Out-Null
         if (Test-Path "${{ env.BUILD_DIR }}/jars") {
@@ -71,6 +74,20 @@ runs:
         cd ${{ github.workspace }}
 
         Get-ChildItem ${{ env.INSTALL_DIR }} -Recurse | ForEach FullName | Resolve-Path -Relative | %{ $_.TrimStart('.\') } | %{ $_.TrimStart('${{ env.INSTALL_DIR }}') } | %{ $_.TrimStart('\') } | Out-File -FilePath ${{ env.INSTALL_DIR }}/manifest.txt
+
+    - name: Bundle vcpkg runtime (MSVC)
+      if: ${{ inputs.msystem == '' }}
+      shell: pwsh
+      env:
+        INSTALL_DIR: install
+      run: |
+        # The launcher links cmark/archive/qrencode/tomlplusplus/zlib from
+        # vcpkg; windeployqt does not copy those DLLs.
+        $triplet = if ($env:VSCMD_ARG_TGT_ARCH -eq "arm64") { "arm64-windows" } else { "x64-windows" }
+        $bin = "$env:VCPKG_INSTALLATION_ROOT\installed\$triplet\bin"
+        if (Test-Path $bin) {
+          Copy-Item "$bin\*.dll" -Destination $env:INSTALL_DIR -Force
+        }
 
     - name: Deploy Qt (Windows)
       shell: pwsh
@@ -88,16 +105,65 @@ runs:
           "--no-translations",
           "--skip-plugin-types", "generic,networkinformation"
         )
-        if ($env:BUILD_TYPE -eq "Debug") {
+        if ("${{ inputs.msystem }}" -ne "") {
+          $msystem = "${{ inputs.msystem }}".ToLower()
+          $runtimeBin = "$env:MSYS2_LOCATION\$msystem\bin"
+          # windeployqt is linked against the Qt-bundled C++ runtime that the
+          # cleanup step removes. Put the MSYS2 runtime (the one the launcher
+          # is linked against) in its place so windeployqt, qtpaths and the
+          # deployed package all use a consistent runtime.
+          foreach ($dll in "libc++.dll", "libunwind.dll", "libwinpthread-1.dll") {
+            if (Test-Path "$runtimeBin\$dll") {
+              Copy-Item "$runtimeBin\$dll" -Destination "$env:QT_ROOT_DIR\bin" -Force
+            }
+          }
+          $env:PATH = "$runtimeBin;$env:PATH"
+          # Do not pass --release for MinGW: windeployqt's PE debug-directory
+          # check misclassifies release llvm-mingw plugins as debug, so it
+          # would find no platform plugin. Letting it deploy both variants
+          # works because the package only contains release binaries.
+          $deployArgs += "--compiler-runtime"
+        } elseif ($env:BUILD_TYPE -eq "Debug") {
           $deployArgs += "--debug"
         } else {
           $deployArgs += "--release"
         }
-        if ("${{ inputs.msystem }}" -ne "") {
-          $deployArgs += "--compiler-runtime"
-        }
         & $windeployqt @deployArgs "$env:INSTALL_DIR\prismlauncher.exe"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Bundle MSYS2 runtime (MinGW)
+      if: ${{ inputs.msystem != '' }}
+      shell: msys2 {0}
+      env:
+        INSTALL_DIR: install
+      run: |
+        # windeployqt only follows the Qt dependency chain. The launcher also
+        # links MSYS2 libraries (libarchive, cmark, qrencode, tomlplusplus,
+        # zlib), whose DLLs must ship next to the executable. Walk ldd's
+        # output recursively and copy every CLANG64 dependency.
+        copy_runtime_deps() {
+          ldd "$1" 2>/dev/null | while IFS= read -r line; do
+            case "$line" in
+              *"=> "*) ;;
+              *) continue ;;
+            esac
+            dll="${line#*=> }"
+            dll="${dll%% (*}"
+            case "$dll" in
+              *[\\/]clang64[\\/]bin[\\/]*) ;;
+              *) continue ;;
+            esac
+            dll="$(cygpath -u "$dll")"
+            base="${dll##*/}"
+            if [ ! -f "$INSTALL_DIR/$base" ]; then
+              cp -f "$dll" "$INSTALL_DIR/$base"
+              copy_runtime_deps "$INSTALL_DIR/$base"
+            fi
+          done
+        }
+        for exe in "$INSTALL_DIR"/*.exe; do
+          copy_runtime_deps "$exe"
+        done
 
     - name: Regenerate manifest (Windows)
       shell: pwsh

@@ -209,6 +209,48 @@ class ResourceFolderModelTest : public QObject {
         QVERIFY(res_2.enabled() == initial_enabled_res_2);
         QVERIFY(res_2.internalId() == id_2);
     }
+
+    void test_proxy_filters()
+    {
+        QString folder_resource = QFINDTESTDATA("testdata/Resources/test_folder");
+        QString file_mod = QFINDTESTDATA("testdata/Resources/supercoolmod.jar");
+
+        QTemporaryDir tmp;
+        ResourceFolderModel model(tmp.path(), nullptr, false, false);
+        QCOMPARE(model.size(), 0);
+        {
+            EXEC_UPDATE_TASK(model.installResource(folder_resource), QVERIFY)
+        }
+        {
+            EXEC_UPDATE_TASK(model.installResource(file_mod), QVERIFY)
+        }
+        QCOMPARE(model.size(), 2);
+
+        auto* proxy = static_cast<ResourceFolderModel::ProxyModel*>(model.createFilterProxyModel());
+        proxy->setSourceModel(&model);
+
+        proxy->setEnabledFilter(ResourceFolderModel::ProxyModel::EnabledFilter::EnabledOnly);
+        QCOMPARE(proxy->rowCount(), 2);
+
+        const qsizetype fileRow = model.at(0).type() != ResourceType::FOLDER ? 0 : 1;
+        QVERIFY(model.setResourceEnabled({ model.index(fileRow, 0) }, EnableAction::DISABLE));
+        QCOMPARE(proxy->rowCount(), 1);
+
+        proxy->setEnabledFilter(ResourceFolderModel::ProxyModel::EnabledFilter::DisabledOnly);
+        QCOMPARE(proxy->rowCount(), 1);
+
+        proxy->setEnabledFilter(ResourceFolderModel::ProxyModel::EnabledFilter::All);
+        QCOMPARE(proxy->rowCount(), 2);
+
+        // The test jar carries no loader metadata, so no loader filter may match it.
+        proxy->setLoaderFilter({ "fabric" });
+        QCOMPARE(proxy->rowCount(), 0);
+
+        proxy->setLoaderFilter({});
+        QCOMPARE(proxy->rowCount(), 2);
+
+        delete proxy;
+    }
 };
 
 QTEST_GUILESS_MAIN(ResourceFolderModelTest)

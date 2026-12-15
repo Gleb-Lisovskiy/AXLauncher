@@ -16,9 +16,6 @@ class DataPackResourcePage : public ResourcePage {
    public:
     DataPackResourcePage(ResourceDownloadDialog* dialog, BaseInstance& instance, ResourceProviderData provider, const ResourceAPI* api);
 
-    // Data packs are not part of the local files library.
-    inline bool supportsLibrary() const override { return false; }
-
    protected slots:
     void triggerSearch() override;
 };

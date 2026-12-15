@@ -28,6 +28,7 @@
 #include "FileSystem.h"
 #include "minecraft/MinecraftInstance.h"
 #include "minecraft/PackProfile.h"
+#include "minecraft/mod/ModFolderModel.h"
 #include "minecraft/mod/ResourceFolderModel.h"
 
 #include "minecraft/mod/ShaderPackFolderModel.h"
@@ -71,13 +72,32 @@ ResourceDownloadTask::ResourceDownloadTask(ModPlatform::IndexedPack::Ptr pack,
     // none, and writing an invented id would make a later update check offer a different project's
     // file. It is installed as an ordinary, unmanaged file instead.
     const bool hasOrigin = !m_pack_version.fileId.toString().isEmpty();
+    const bool hasMetadata = isIndexed && (!fromLocalFiles || hasOrigin);
 
-    if (isIndexed && (!fromLocalFiles || hasOrigin)) {
+    if (hasMetadata) {
         m_update_task.reset(new LocalResourceUpdateTask(m_pack_model->indexDir(), *m_pack, m_pack_version));
         connect(m_update_task.get(), &LocalResourceUpdateTask::hasOldResource, this, &ResourceDownloadTask::hasOldResource);
 
         addTask(m_update_task);
     }
+
+    // A platform shows a logo for every project it lists. Mods that carry no icon of their own can
+    // borrow that logo, so it is fetched after the file itself and stored with the metadata.
+    auto addIconTask = [this, hasMetadata] {
+        if (!hasMetadata || m_pack->logoUrl.isEmpty() || m_pack->slug.isEmpty())
+            return;
+        if (dynamic_cast<ModFolderModel*>(m_pack_model) == nullptr)
+            return;
+
+        auto slug = m_pack->slug;
+        if (slug.endsWith(".pw.toml"))
+            slug.chop(8);
+        if (slug.isEmpty())
+            return;
+
+        m_icon_task.reset(new LocalResourceIconTask(QUrl(m_pack->logoUrl), m_pack_model->indexDir().absoluteFilePath(slug + ".png")));
+        addTask(m_icon_task);
+    };
 
     const auto destination = m_pack_model->dir().absoluteFilePath(getFilename());
 
@@ -88,6 +108,7 @@ ResourceDownloadTask::ResourceDownloadTask(ModPlatform::IndexedPack::Ptr pack,
         connect(m_copyTask.get(), &Task::succeeded, this, &ResourceDownloadTask::downloadSucceeded);
         connect(m_copyTask.get(), &Task::failed, this, &ResourceDownloadTask::downloadFailed);
         addTask(m_copyTask);
+        addIconTask();
         return;
     }
 
@@ -125,6 +146,7 @@ ResourceDownloadTask::ResourceDownloadTask(ModPlatform::IndexedPack::Ptr pack,
     connect(m_filesNetJob.get(), &NetJob::failed, this, &ResourceDownloadTask::downloadFailed);
 
     addTask(m_filesNetJob);
+    addIconTask();
 }
 
 void ResourceDownloadTask::downloadSucceeded()

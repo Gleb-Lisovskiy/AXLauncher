@@ -21,6 +21,7 @@
 
 #include "Json.h"
 #include "minecraft/MinecraftInstance.h"
+#include "minecraft/mod/Mod.h"
 #include "minecraft/mod/tasks/LocalResourceUpdateTask.h"
 #include "modplatform/flame/FlameAPI.h"
 #include "modplatform/flame/FlameModIndex.h"
@@ -863,6 +864,35 @@ SortType ResourceFolderModel::columnToSortKey(size_t column) const
     return m_columnSortKeys.at(static_cast<qsizetype>(column));
 }
 
+void ResourceFolderModel::ProxyModel::setEnabledFilter(EnabledFilter filter)
+{
+    if (m_enabledFilter == filter) {
+        return;
+    }
+
+    m_enabledFilter = filter;
+    invalidateFilter();
+}
+
+void ResourceFolderModel::ProxyModel::setLoaderFilter(const QStringList& loaders)
+{
+    QStringList normalized;
+    normalized.reserve(loaders.size());
+    for (const auto& loader : loaders) {
+        const auto name = loader.trimmed().toLower();
+        if (!name.isEmpty() && !normalized.contains(name)) {
+            normalized.append(name);
+        }
+    }
+
+    if (m_loaderFilter == normalized) {
+        return;
+    }
+
+    m_loaderFilter = normalized;
+    invalidateFilter();
+}
+
 /* Standard Proxy Model for createFilterProxyModel */
 bool ResourceFolderModel::ProxyModel::filterAcceptsRow(int sourceRow, [[maybe_unused]] const QModelIndex& sourceParent) const
 {
@@ -873,7 +903,39 @@ bool ResourceFolderModel::ProxyModel::filterAcceptsRow(int sourceRow, [[maybe_un
 
     const auto& resource = model->at(sourceRow);
 
-    return resource.applyFilter(filterRegularExpression());
+    if (!resource.applyFilter(filterRegularExpression())) {
+        return false;
+    }
+
+    switch (m_enabledFilter) {
+        case EnabledFilter::EnabledOnly:
+            if (!resource.enabled()) {
+                return false;
+            }
+            break;
+        case EnabledFilter::DisabledOnly:
+            if (resource.enabled()) {
+                return false;
+            }
+            break;
+        case EnabledFilter::All:
+            break;
+    }
+
+    if (!m_loaderFilter.isEmpty()) {
+        const auto* mod = dynamic_cast<const Mod*>(&resource);
+        if (!mod) {
+            return false;
+        }
+
+        const auto loaders = mod->loaderNames();
+        const bool matches = std::ranges::any_of(m_loaderFilter, [&loaders](const QString& filter) { return loaders.contains(filter); });
+        if (!matches) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 bool ResourceFolderModel::ProxyModel::lessThan(const QModelIndex& sourceLeft, const QModelIndex& sourceRight) const

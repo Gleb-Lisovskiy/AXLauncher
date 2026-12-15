@@ -42,6 +42,8 @@
 #include "ExternalResourcesPage.h"
 #include "ui/dialogs/ResourceDownloadDialog.h"
 
+class QAction;
+
 class ModFolderPage : public ExternalResourcesPage {
     Q_OBJECT
 
@@ -62,6 +64,7 @@ class ModFolderPage : public ExternalResourcesPage {
 
    public slots:
     void updateFrame(const QModelIndex& current, const QModelIndex& previous) override;
+    void updateActions() override;
 
    private slots:
     void removeItems(const QItemSelection& selection) override;
@@ -69,14 +72,20 @@ class ModFolderPage : public ExternalResourcesPage {
     void downloadMods();
     void downloadDialogFinished(int result);
     void updateMods(bool includeDeps = false, std::vector<ModPlatform::IndexedVersionType> releaseTypes = {});
+    void refreshModMetadata();
     void deleteModMetadata();
     void exportModMetadata();
     void changeModVersion();
     void checkConflicts();
 
    protected:
+    void setupFilters();
+    void applyLoaderFilter();
+
     ModFolderModel* m_model;
     QPointer<ResourceDownload::ResourceDownloadDialog> m_downloadDialog;
+    QAction* m_actionRefreshMetadata = nullptr;
+    QList<QAction*> m_loaderFilterActions;
 };
 
 class CoreModFolderPage : public ModFolderPage {

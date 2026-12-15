@@ -34,12 +34,17 @@ class ModConflictsDialog : public QDialog {
    private slots:
     /** Reads the mods again and refills the list. */
     void rescan();
+    /** Puts the same list, with file names and full sentences, on the clipboard. */
+    void copyReport();
 
    private:
     /** One problem as a sentence. */
     static QString describe(const ModProblem& problem);
+    /** The whole list as plain text, for a bug report or a forum post. */
+    QString report() const;
 
     Ui::ModConflictsDialog* ui = nullptr;
     MinecraftInstance* m_instance = nullptr;
     ModFolderModel* m_mods = nullptr;
+    QList<ModProblem> m_problems;
 };

@@ -1,6 +1,41 @@
 # The launcher jar is loaded by very old Minecraft versions and therefore has
 # to stay compatible with legacy Java runtimes.
-legacy_java_args = ['-source', '7', '-target', '7', '-Xlint:-options', '-Xdoclint:none']
+#
+# JDK 20 and later refuse to emit Java 7 bytecode. Fall back to --release 8 in
+# that case; it costs compatibility with the oldest Minecraft versions, so keep
+# building with JDK 17 or earlier if those matter.
+#
+# -source/-target is preferred over --release 7 because the legacy launcher
+# calls Java 8 APIs such as java.util.Base64 reflectively, which --release
+# would hide from the compiler.
+#
+# Ask javac what it can do when it is on PATH. When Meson found the compiler
+# elsewhere (JAVA_HOME, machine file), fall back to the version Meson detected.
+javac = find_program('javac', required: false)
+
+if javac.found()
+  java_probe_dir = meson.current_build_dir() / 'java-target-probe'
+  java_probe_source = meson.project_source_root() / 'libraries/javacheck/JavaCheck.java'
+  java7_probe = run_command(javac, '-source', '7', '-target', '7', '-d', java_probe_dir, java_probe_source, check: false)
+  java8_probe = run_command(javac, '--release', '8', '-d', java_probe_dir, java_probe_source, check: false)
+
+  if java7_probe.returncode() == 0
+    legacy_java_args = ['-source', '7', '-target', '7', '-Xlint:-options', '-Xdoclint:none']
+  elif java8_probe.returncode() == 0
+    legacy_java_args = ['--release', '8', '-Xlint:-options', '-Xdoclint:none']
+    warning('javac no longer supports Java 7; building the launcher jars for Java 8. Very old Minecraft versions may need a build made with JDK 17 or earlier.')
+  else
+    error('javac supports neither Java 7 nor Java 8 bytecode; use JDK 17 or earlier to build the launcher jars.')
+  endif
+else
+  java_major = meson.get_compiler('java').version().split('-')[0].split('.')[0].to_int()
+  if java_major >= 20
+    legacy_java_args = ['--release', '8', '-Xlint:-options', '-Xdoclint:none']
+    warning('javac no longer supports Java 7; building the launcher jars for Java 8. Very old Minecraft versions may need a build made with JDK 17 or earlier.')
+  else
+    legacy_java_args = ['-source', '7', '-target', '7', '-Xlint:-options', '-Xdoclint:none']
+  endif
+endif
 
 launcher_java_sources = files(
   '../libraries/launcher/org/prismlauncher/EntryPoint.java',

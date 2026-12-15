@@ -40,6 +40,20 @@ RU = {
         "Всё, что в неё положено, появляется на вкладке «Локальные файлы» в окне загрузки; файл "
         "markdown с тем же именем и суффиксом .md описывает ресурс.",
 
+    # --- the saved templates folder setting ---
+    "&Templates:": "&Шаблоны:",
+    "Templates Folder": "Папка шаблонов",
+    "Folder where the Templates tab of the New Instance dialog keeps the templates you save, "
+    "including the files and folders they carry. A relative folder is resolved against the "
+    "launcher's data folder.":
+        "Папка, в которой вкладка «Шаблоны» окна создания экземпляра хранит сохранённые шаблоны "
+        "вместе с их файлами и папками. Относительный путь отсчитывается от папки данных "
+        "лаунчера.",
+
+    # --- switching the resource browser between a grid and a list ---
+    "Grid": "Сетка",
+    "List": "Список",
+
     # --- scanning the local files folder ---
     "No such file: %1": "Нет такого файла: %1",
     "Could not create the library directory: %1":
@@ -50,11 +64,6 @@ RU = {
         "Не удалось прочитать папку локальных файлов: %1",
 
     # --- downloading a platform file into the local files folder ---
-    "Save to Local Files": "Сохранить в локальные файлы",
-    "Download this version into your local files folder, where it can be installed into any "
-    "instance later without downloading it again.":
-        "Скачать эту версию в папку локальных файлов, чтобы потом ставить её в любой инстанс без "
-        "повторной загрузки.",
     "Install an incompatible version?": "Установить несовместимую версию?",
     "'%1' does not allow downloads from third-party launchers and no project page is known.":
         "«%1» не разрешает загрузку сторонними лаунчерами, и страница проекта неизвестна.",
@@ -64,6 +73,7 @@ RU = {
 
     # --- the download itself ---
     "Downloading %1": "Загрузка: %1",
+    "Resource icon": "Значок ресурса",
     "The file has no download link. Open the project page and add the file from disk.":
         "У файла нет ссылки на загрузку. Откройте страницу проекта и добавьте файл с диска.",
     "Could not create a temporary folder for the download.":
@@ -108,6 +118,8 @@ RU = {
         "Не удалось сохранить шаблон: %1",
     "Saving the template...": "Сохранение шаблона...",
     "Cancel": "Отмена",
+    "The Templates tab already copies the selected template.":
+        "Вкладка «Шаблоны» уже копирует выбранный шаблон.",
 
     # --- saving a template from an instance ---
     "Save as Template": "Сохранить как шаблон",
@@ -150,6 +162,46 @@ RU = {
     "The templates file is not a JSON object.":
         "Файл шаблонов не является объектом JSON.",
 
+    # --- refreshing the metadata of installed mods ---
+    "Update Metadata": "Обновить метаданные",
+    "Look up the selected mods on a mod platform and store their metadata.":
+        "Найти выбранные моды на платформе и сохранить их метаданные.",
+    "Choose where to look for metadata for the selected mods. If a mod is not found in the chosen platform, the other one can be "
+    "tried automatically.":
+        "Выберите, где искать метаданные для выбранных модов. Если мод не найден на выбранной платформе, "
+        "можно автоматически попробовать другую.",
+    "Choose where to look for metadata for every mod in the folder. If a mod is not found in the chosen platform, the "
+    "other one can be tried automatically.":
+        "Выберите, где искать метаданные для всех модов в папке. Если мод не найден на выбранной платформе, "
+        "можно автоматически попробовать другую.",
+    "Updating metadata...": "Обновление метаданных...",
+    "Downloading mod icons...": "Загрузка значков модов...",
+    "Metadata update": "Обновление метаданных",
+    "Metadata updated.": "Метаданные обновлены.",
+    "Could not find metadata for the selected mods:":
+        "Не удалось найти метаданные для выбранных модов:",
+    #: The provider chooser predates the fork, so its words are pinned to its own context.
+    "ChooseProviderDialog|Choose a mod provider": "Выберите источник модов",
+    "ChooseProviderDialog|Skip this mod": "Пропустить этот мод",
+    "ChooseProviderDialog|Skip all": "Пропустить все",
+    "ChooseProviderDialog|Confirm for all": "Подтвердить для всех",
+    "ChooseProviderDialog|Confirm": "Подтвердить",
+    "ChooseProviderDialog|Try to automatically use other providers if the chosen one fails":
+        "Автоматически пробовать другую платформу, если мод не найден в выбранной",
+
+    # --- filtering the instance's mods ---
+    "Filters": "Фильтры",
+    "Filter the mod list": "Фильтровать список модов",
+    "Show": "Показать",
+    "All": "Все",
+    "Enabled only": "Только включённые",
+    "Disabled only": "Только выключенные",
+    "Loaders": "Загрузчики",
+    "Clear filters": "Сбросить фильтры",
+    " (%1 installed, %2 enabled, %3 disabled)": " (%1 установлено, %2 включено, %3 выключено)",
+    " (%1 installed, %2 enabled, %3 disabled, %4 selected)":
+        " (%1 установлено, %2 включено, %3 выключено, %4 выбрано)",
+
     # --- looking for trouble among the mods ---
     "Check for &Conflicts": "Проверить &конфликты",
     "Look through the mods for missing dependencies and for mods that cannot be loaded together.":
@@ -159,6 +211,11 @@ RU = {
     "ModConflictsDialog|Mod": "Мод",
     "ModConflictsDialog|Problem": "Проблема",
     "Check Again": "Проверить снова",
+    "ModConflictsDialog|Mod conflicts for \"%1\"": "Конфликты модов для «%1»",
+    "ModConflictsDialog|Copy Report": "Копировать отчёт",
+    "ModConflictsDialog|Copied": "Скопировано",
+    "ModConflictsDialog|Error": "Ошибка",
+    "ModConflictsDialog|Warning": "Предупреждение",
     "Enabled mods: %1. Nothing looks wrong.":
         "Включённых модов: %1. Ничего подозрительного не видно.",
     "Problems found: %1. The ones that stop the game from loading are listed first.":
@@ -169,6 +226,8 @@ RU = {
         "«%1» требует мод «%2», который не установлен.",
     "\"%1\" needs the mod \"%2\", which is switched off.":
         "«%1» требует мод «%2», который выключен.",
+    "\"%1\" needs the mod \"%2\" %3, but version %4 is installed.":
+        "«%1» требует мод «%2» %3, но установлена версия %4.",
     "More than one switched-on mod claims the id \"%1\": %2":
         "Идентификатор «%1» заявляют сразу несколько включённых модов: %2",
     "\"%1\" says it cannot be loaded together with \"%2\".":

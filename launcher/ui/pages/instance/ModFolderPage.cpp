@@ -45,6 +45,7 @@
 
 #include <QAbstractItemModel>
 #include <QAction>
+#include <QActionGroup>
 #include <QEvent>
 #include <QKeyEvent>
 #include <QMenu>
@@ -55,8 +56,10 @@
 
 #include "Application.h"
 #include "Json.h"
+#include "QObjectPtr.h"
 #include "settings/Setting.h"
 
+#include "ui/dialogs/ChooseProviderDialog.h"
 #include "ui/dialogs/CustomMessageBox.h"
 #include "ui/dialogs/ResourceDownloadDialog.h"
 #include "ui/dialogs/ResourceUpdateDialog.h"
@@ -65,10 +68,36 @@
 #include "minecraft/VersionFilterData.h"
 #include "minecraft/mod/Mod.h"
 #include "minecraft/mod/ModFolderModel.h"
+#include "modplatform/RefreshMetadataTask.h"
 
 #include "tasks/ConcurrentTask.h"
 #include "tasks/Task.h"
 #include "ui/dialogs/ProgressDialog.h"
+
+namespace {
+struct LoaderFilterOption {
+    const char* id;
+    const char* label;
+};
+
+const QList<LoaderFilterOption>& loaderFilterOptions()
+{
+    static const QList<LoaderFilterOption> options = {
+        { "fabric", "Fabric" },
+        { "forge", "Forge" },
+        { "neoforge", "NeoForge" },
+        { "quilt", "Quilt" },
+        { "liteloader", "LiteLoader" },
+        { "legacy-fabric", "Legacy Fabric" },
+        { "ornithe", "Ornithe" },
+        { "babric", "Babric" },
+        { "bta-babric", "BTA (Babric)" },
+        { "rift", "Rift" },
+        { "cauldron", "Cauldron" },
+    };
+    return options;
+}
+}  // namespace
 
 ModFolderPage::ModFolderPage(MinecraftInstance* inst, ModFolderModel* model, QWidget* parent)
     : ExternalResourcesPage(inst, model, parent), m_model(model)
@@ -110,6 +139,13 @@ ModFolderPage::ModFolderPage(MinecraftInstance* inst, ModFolderModel* model, QWi
     connect(depsDisabled.get(), &Setting::SettingChanged, this,
             [this](const Setting&, const QVariant& value) { m_ui->actionVerifyItemDependencies->setVisible(!value.toBool()); });
 
+    updateMenu->addSeparator();
+
+    m_actionRefreshMetadata = updateMenu->addAction(tr("Update Metadata"));
+    m_actionRefreshMetadata->setToolTip(tr("Look up the selected mods on a mod platform and store their metadata."));
+    m_actionRefreshMetadata->setEnabled(!m_model->empty());
+    connect(m_actionRefreshMetadata, &QAction::triggered, this, &ModFolderPage::refreshModMetadata);
+
     updateMenu->addAction(m_ui->actionResetItemMetadata);
     connect(m_ui->actionResetItemMetadata, &QAction::triggered, this, &ModFolderPage::deleteModMetadata);
 
@@ -131,11 +167,87 @@ ModFolderPage::ModFolderPage(MinecraftInstance* inst, ModFolderModel* model, QWi
 
     connect(m_ui->actionCheckConflicts, &QAction::triggered, this, &ModFolderPage::checkConflicts);
     m_ui->actionsToolbar->insertActionAfter(m_ui->actionUpdateItem, m_ui->actionCheckConflicts);
+
+    setupFilters();
 }
 
 bool ModFolderPage::shouldDisplay() const
 {
     return true;
+}
+
+void ModFolderPage::updateActions()
+{
+    ExternalResourcesPage::updateActions();
+
+    if (m_actionRefreshMetadata != nullptr) {
+        m_actionRefreshMetadata->setEnabled(!m_model->empty());
+    }
+}
+
+void ModFolderPage::setupFilters()
+{
+    auto* menu = new QMenu(this);
+
+    menu->addSection(tr("Show"));
+    auto* enabledGroup = new QActionGroup(menu);
+    enabledGroup->setExclusive(true);
+
+    auto addEnabledFilter = [this, enabledGroup, menu](const QString& text, ResourceFolderModel::ProxyModel::EnabledFilter filter) {
+        auto* action = menu->addAction(text);
+        action->setCheckable(true);
+        enabledGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, filter] {
+            static_cast<ResourceFolderModel::ProxyModel*>(m_filterModel)->setEnabledFilter(filter);
+        });
+        return action;
+    };
+
+    auto* allAction = addEnabledFilter(tr("All"), ResourceFolderModel::ProxyModel::EnabledFilter::All);
+    addEnabledFilter(tr("Enabled only"), ResourceFolderModel::ProxyModel::EnabledFilter::EnabledOnly);
+    addEnabledFilter(tr("Disabled only"), ResourceFolderModel::ProxyModel::EnabledFilter::DisabledOnly);
+    allAction->setChecked(true);
+
+    auto* loadersMenu = menu->addMenu(tr("Loaders"));
+    for (const auto& option : loaderFilterOptions()) {
+        auto* action = loadersMenu->addAction(QString::fromLatin1(option.label));
+        action->setCheckable(true);
+        action->setData(QString::fromLatin1(option.id));
+        m_loaderFilterActions.append(action);
+        connect(action, &QAction::triggered, this, [this] { applyLoaderFilter(); });
+    }
+
+    menu->addSeparator();
+    auto* clearAction = menu->addAction(tr("Clear filters"));
+    connect(clearAction, &QAction::triggered, this, [this, allAction] {
+        allAction->setChecked(true);
+        static_cast<ResourceFolderModel::ProxyModel*>(m_filterModel)->setEnabledFilter(ResourceFolderModel::ProxyModel::EnabledFilter::All);
+
+        for (auto* action : std::as_const(m_loaderFilterActions)) {
+            action->setChecked(false);
+        }
+        applyLoaderFilter();
+    });
+
+    m_ui->filterButton->setMenu(menu);
+    m_ui->filterButton->setVisible(true);
+
+    const auto icon = QIcon::fromTheme("view-filter");
+    if (!icon.isNull()) {
+        m_ui->filterButton->setIcon(icon);
+        m_ui->filterButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    }
+}
+
+void ModFolderPage::applyLoaderFilter()
+{
+    QStringList loaders;
+    for (const auto* action : std::as_const(m_loaderFilterActions)) {
+        if (action->isChecked()) {
+            loaders.append(action->data().toString());
+        }
+    }
+    static_cast<ResourceFolderModel::ProxyModel*>(m_filterModel)->setLoaderFilter(loaders);
 }
 
 void ModFolderPage::updateFrame(const QModelIndex& current, [[maybe_unused]] const QModelIndex& previous)
@@ -305,6 +417,82 @@ void ModFolderPage::updateMods(bool includeDeps, std::vector<ModPlatform::Indexe
 
         m_model->update();
     }
+}
+
+void ModFolderPage::refreshModMetadata()
+{
+    auto* profile = m_instance->getPackProfile();
+    if (!profile->getModLoaders().has_value() && handleNoModLoader()) {
+        return;
+    }
+    if (APPLICATION->settings()->get("ModMetadataDisabled").toBool()) {
+        QMessageBox::critical(this, tr("Error"), tr("Mod updates are unavailable when metadata is disabled!"));
+        return;
+    }
+
+    auto selection = m_filterModel->mapSelectionToSource(m_ui->treeView->selectionModel()->selection()).indexes();
+    auto modsList = m_model->selectedMods(selection);
+    const bool allMods = modsList.isEmpty();
+    if (allMods) {
+        modsList = m_model->allMods();
+    }
+
+    // Folders are mods too as far as the model is concerned, but a platform cannot know them.
+    modsList.erase(std::remove_if(modsList.begin(), modsList.end(),
+                                  [](const Mod* mod) { return mod->type() == ResourceType::FOLDER; }),
+                   modsList.end());
+    if (modsList.isEmpty()) {
+        return;
+    }
+
+    ChooseProviderDialog chooser(this, true, false);
+    chooser.setDescription(
+        allMods ? tr("Choose where to look for metadata for every mod in the folder. If a mod is not found in the chosen platform, the "
+                     "other one can be tried automatically.")
+                : tr("Choose where to look for metadata for the selected mods. If a mod is not found in the chosen platform, the other "
+                     "one can be tried automatically."));
+    if (chooser.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    auto response = chooser.getResponse();
+
+    QList<Resource*> resources;
+    resources.reserve(modsList.size());
+    for (auto* mod : modsList) {
+        resources.append(mod);
+    }
+
+    auto task = makeShared<RefreshMetadataTask>(resources, m_model->indexDir(), response.chosen, response.try_others);
+
+    ProgressDialog loadDialog(this);
+    loadDialog.showSkipButton();
+    loadDialog.setWindowTitle(tr("Updating metadata..."));
+    const auto result = loadDialog.execWithTask(task.get());
+
+    // Some metadata may have been written before the user aborted, so refresh the listing either way.
+    m_model->update();
+
+    if (result != QDialog::Accepted) {
+        return;
+    }
+
+    const auto& failed = task->failed();
+    if (failed.isEmpty()) {
+        CustomMessageBox::selectable(this, tr("Metadata update"), tr("Metadata updated."), QMessageBox::Information)->exec();
+        return;
+    }
+
+    QStringList failedNames;
+    failedNames.reserve(failed.size());
+    for (auto* resource : failed) {
+        failedNames.append(resource->fileinfo().fileName());
+    }
+
+    auto* box = CustomMessageBox::selectable(this, tr("Metadata update"),
+                                             tr("Could not find metadata for the selected mods:"), QMessageBox::Warning);
+    box->setDetailedText(failedNames.join('\n'));
+    box->exec();
 }
 
 void ModFolderPage::deleteModMetadata()
